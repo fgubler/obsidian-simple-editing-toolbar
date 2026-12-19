@@ -2,7 +2,7 @@
 export async function wait(delay: number) {
   return new Promise((resolve) => setTimeout(resolve, delay));
 }
-// GenNonDuplicateID(3) 将生成类似 ix49wl2978w 的ID
+// GenNonDuplicateID(3) generates an id similar to ix49wl2978w
 export function GenNonDuplicateID(randomLength: number) {
   let idStr = Date.now().toString(36)
   idStr += Math.random().toString(36).substr(3, randomLength)

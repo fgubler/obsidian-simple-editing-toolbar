@@ -357,7 +357,7 @@ body.theme-dark .modal-container.cMenuToolbar-Modal .modal input[type='range'] {
   background-color: var(--background-secondary);
 }
 
-/*tiny 样式*/
+/* tiny style */
 #cMenuToolbarModalBar.cMenuToolbarTinyAesthetic {
   align-items: center;
   justify-items: center;
@@ -553,7 +553,7 @@ button[class^=cMenuToolbarCommandsubItem]::after {
 }
 
 .cMenuToolbarSettingsTabsContainer .cMenuToolbarSettingsTabsContainer_sub:empty::before {
-  content: "✖️Drag it here";
+  content: "Drag it here";
   margin: auto;
   font-size: 12px;
 }
@@ -589,7 +589,7 @@ button[class^=cMenuToolbarCommandsubItem]::after {
 }
 
 .setting-item button.cMenuToolbarSettingsIcon:empty::before {
-  content: "❗";
+  content: "!";
 }
 
 .setting-item button.cMenuToolbarSettingsIcon svg {

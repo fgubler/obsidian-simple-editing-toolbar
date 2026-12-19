@@ -3,7 +3,6 @@ import { appIcons } from "../icons/appIcons";
 import { Notice, Command, setIcon, FuzzyMatch, FuzzySuggestModal, Modal, SliderComponent, TextAreaComponent, TextComponent, debounce, App } from "obsidian";
 import { findmenuID } from "../util/util";
 import { setBottomValue } from "../util/statusBarConstants";
-import { t } from "../translations/helper";
 
 export class ChooseFromIconList extends FuzzySuggestModal<string> {
   plugin: cMenuToolbarPlugin;
@@ -55,7 +54,7 @@ export class ChooseFromIconList extends FuzzySuggestModal<string> {
     if (item === "Custom") {
       new CustomIcon(this.app, this.plugin, this.command, this.issub).open();
     } else {
-      if (this.command.icon) //存在就修改不存在新增
+      if (this.command.icon) // update if it exists, otherwise add
       {
         let menuID = findmenuID(this.plugin, this.command, this.issub)
         // console.log(menuID);
@@ -99,7 +98,7 @@ export class CommandPicker extends FuzzySuggestModal<Command> {
     let index = this.plugin.settings.menuCommands.findIndex((v) => v.id == item.id);
     //  console.log(index)
 
-    if (index > -1) //存在
+    if (index > -1) // already exists
     {
       new Notice("The command" + item.name + "already exists", 3000);
       //  console.log(`%cCommand '${item.name}' already exists `, "color: Violet");
@@ -139,7 +138,7 @@ export class CustomIcon extends Modal {
   onOpen() {
 
     const { contentEl } = this;
-    contentEl.createEl("b", { text: t("Enter the icon code, it looks like <svg>.... </svg> format") });
+    contentEl.createEl("b", { text: "Enter the icon code, it looks like <svg>.... </svg> format" });
     const textComponent = new TextAreaComponent(contentEl);
     textComponent.inputEl.classList.add('wideInputPromptInputEl');
     textComponent.setPlaceholder("")
@@ -148,7 +147,7 @@ export class CustomIcon extends Modal {
 
         this.item.icon = value;
         let menuID = findmenuID(this.plugin, this.item, this.issub)
-        if (!this.issub) //不是子项
+        if (!this.issub) // not a sub item
         {
           let index = menuID['index']
           index === -1 ? this.plugin.settings.menuCommands.push(this.item) :
@@ -190,7 +189,7 @@ export class ChangeCmdname extends Modal {
   onOpen() {
 
     const { contentEl } = this;
-    contentEl.createEl("b", { text: t("Please enter a new name：") });
+    contentEl.createEl("b", { text: "Please enter a new name:" });
 
     const textComponent = new TextComponent(contentEl);
     textComponent.inputEl.classList.add('InputPromptInputEl');
@@ -200,7 +199,7 @@ export class ChangeCmdname extends Modal {
 
         let menuID = findmenuID(this.plugin, this.item, this.issub)
         this.item.name = value;
-        if (!this.issub) //不是子项
+        if (!this.issub) // not a sub item
         {
           let index = menuID['index']
           //  console.log(index,"index")
@@ -235,7 +234,7 @@ export class openSlider extends Modal {
   onOpen() {
 
     const { contentEl } = this;
-    contentEl.createEl("p", { text: t("Drag the slider to move the position") });
+    contentEl.createEl("p", { text: "Drag the slider to move the position" });
     if (this.plugin.settings.positionStyle == "top") {
       let topem =  (this.plugin.settings.cMenuBottomValue - 4.25)*5;
       new SliderComponent(contentEl)

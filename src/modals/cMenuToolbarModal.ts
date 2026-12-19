@@ -3,7 +3,6 @@ import type cMenuToolbarPlugin from "../plugin/main";
 import { App, Notice, requireApiVersion, ItemView,MarkdownView, ButtonComponent, WorkspaceParent, WorkspaceWindow, WorkspaceParentExt } from "obsidian";
 import { setBottomValue } from "../util/statusBarConstants";
 import { backcolorpicker, colorpicker } from "../util/util";
-import { t } from "../translations/helper";
 import { cMenuToolbarSettings } from "../settings/settingsData";
 
 
@@ -120,7 +119,7 @@ function setHilite(keys: any, how: string) {
   if (keys && keys[1][0] !== undefined) {
     return how + keys.flat(2).join('+').replace('Mod', 'Ctrl') + how;
   } else {
-    return how + '–' + how;
+    return how + '-' + how;
   }
 }
 
@@ -136,7 +135,7 @@ function getHotkey(app: App, cmdid: string, highlight = true) {
     var hotkeys = ck ? [[getNestedObject(ck, [0, 'modifiers'])], [getNestedObject(ck, [0, 'key'])]] : undefined;
     return hotkeys ? setHilite(hotkeys, hi) : setHilite(defkeys, '');
   } else
-    return "–"
+    return "-"
 }
 
 
@@ -158,15 +157,15 @@ export const getCoords = (editor: any) => {
 export function isSource(app: App) {
   const view = app.workspace.getActiveViewOfType(ItemView);
   if(view?.getViewType()==="markdown" ||view?.getViewType()==="thino_view"){
-  const activeLeaf = app.workspace.activeLeaf; // 获取当前活动的 leaf
+  const activeLeaf = app.workspace.activeLeaf; // the currently active leaf
   if (activeLeaf) {
-    const activeView = activeLeaf.view; // 获取 leaf 的 view
+    const activeView = activeLeaf.view; // the view of the leaf
     if (activeView) {
-      return activeView.getMode() === "source"; // 检查当前 view 的模式是否是 "source"
+      return activeView.getMode() === "source"; // is the view in "source" (editing) mode?
     }
   }
   }
-  return false; // 如果未能获取到合适的 view，返回 false
+  return false; // no suitable view
 }
 
 
@@ -190,10 +189,10 @@ export function createTablecell(app: App, plugin: cMenuToolbarPlugin, el: string
     let rows = tab.rows;
     let rlen = rows.length;
     for (let i = 1; i < rlen; i++) {
-      //遍历所有行
-      let cells = rows[i].cells; //得到这一行的所有单元格
+      // iterate over all rows
+      let cells = rows[i].cells; // all cells of this row
       for (let j = 0; j < cells.length; j++) {
-        //给每一个单元格添加click事件
+        // add a click handler to every cell
         cells[j].onclick = function () {
           let backcolor = this.style.backgroundColor;
           if (backcolor != "") {
@@ -235,24 +234,24 @@ export function setFontcolor(app: App, color: string) {
     const editor = app.workspace.activeLeaf.view?.editor;
     let selectText = editor.getSelection();
     // if (selectText == null || selectText.trim() == "") {
-    //   //如果没有选中内容激活格式刷
+    //   // nothing selected: activate the format brush
     //   quiteFormatbrushes(plugin);
     //   plugin.setEN_FontColor_Format_Brush(true);
-    //   plugin.setTemp_Notice(new Notice(t("Font-Color formatting brush ON!"), 0));
+    //   plugin.setTemp_Notice(new Notice("Font-Color formatting brush ON!", 0));
     //   return;
     // }
 
     let _html0 = /\<font color=[0-9a-zA-Z#]+[^\<\>]*\>[^\<\>]+\<\/font\>/g;
     let _html1 = /^\<font color=[0-9a-zA-Z#]+[^\<\>]*\>([^\<\>]+)\<\/font\>$/;
     let _html2 = '<font color="' + color + '">$1</font>';
-    let _html3 = /\<font color=[^\<]*$|^[^\>]*font\>/g; //是否只包含一侧的<>
+    let _html3 = /\<font color=[^\<]*$|^[^\>]*font\>/g; // does the selection contain only one side of the tag?
 
     if (_html3.test(selectText)) {
       return;
     } else if (_html0.test(selectText)) {
       
       if (_html1.test(selectText)) {
-        selectText = selectText.replace(/<font color="[^"]+">|<\/font>/g, ''); //应用新颜色之前先清空旧颜色
+        selectText = selectText.replace(/<font color="[^"]+">|<\/font>/g, ''); // remove the old colour before applying the new one
         selectText = selectText.replace(_html1, _html2);
       } else {
         selectText = selectText.replace(
@@ -261,7 +260,7 @@ export function setFontcolor(app: App, color: string) {
         );
       }
     } else {
-      selectText = selectText.replace(/<font color=["'#0-9a-zA-Z]+>[^<]+<\/font>/g, ''); //应用新颜色之前先清空旧颜色
+      selectText = selectText.replace(/<font color=["'#0-9a-zA-Z]+>[^<]+<\/font>/g, ''); // remove the old colour before applying the new one
       selectText = selectText.replace(/^(.+)$/gm, _html2);
     }
     editor.replaceSelection(selectText);
@@ -277,10 +276,10 @@ export function setBackgroundcolor(app: App, color: string) {
     let selectText = editor.getSelection();
   //  console.log(selectText,'selectText')
     // if (selectText == null || selectText.trim() == "") {
-    //   //如果没有选中内容激活格式刷
+    //   // nothing selected: activate the format brush
     //   quiteFormatbrushes(plugin);
     //   plugin.setEN_BG_Format_Brush(true);
-    //   plugin.setTemp_Notice(new Notice(t("Background-color formatting brush ON!"), 0));
+    //   plugin.setTemp_Notice(new Notice("Background-color formatting brush ON!\nClick the  mouse middle or right key to close the formatting-brush", 0));
     //   return;
     // }
     let _html0 =
@@ -288,7 +287,7 @@ export function setBackgroundcolor(app: App, color: string) {
     let _html1 =
       /^\<span style=[\"'][^\<\>]+:[0-9a-zA-Z#]+[\"'][^\<\>]*\>([^\<\>]+)\<\/span\>$/;
     let _html2 = '<span style="background:' + color + '">$1</span>';
-    let _html3 = /\<span style=[^\<]*$|^[^\>]*span\>/g; //是否只包含一侧的<>
+    let _html3 = /\<span style=[^\<]*$|^[^\>]*span\>/g; // does the selection contain only one side of the tag?
     if (_html3.test(selectText)) {
       return;
     } else if (_html0.test(selectText)) {
@@ -364,7 +363,7 @@ export function createMoremenu(app: App, plugin: cMenuToolbarPlugin, selector: H
     let morebutton = new ButtonComponent(cMoreMenu);
     morebutton
       .setClass("cMenuToolbarCommandItem")
-      .setTooltip(t("More"))
+      .setTooltip("More")
       .onClick(() => {
         if (Morecontainer.style.visibility == "hidden") {
           Morecontainer.style.visibility = "visible";
@@ -382,13 +381,13 @@ export function createMoremenu(app: App, plugin: cMenuToolbarPlugin, selector: H
 
 export function quiteFormatbrushes(plugin:cMenuToolbarPlugin) {
   //from https://github.com/obsidian-canzi/Enhanced-editing
-  //关闭所有格式刷变量
+  // switch all format brushes off
   if (plugin.Temp_Notice) plugin.Temp_Notice.hide();
   plugin.setEN_BG_Format_Brush(false);
   plugin.setEN_FontColor_Format_Brush(false);
   plugin.setEN_Text_Format_Brush(false);
-  // globalThis.EN_BG_Format_Brush = false; //多彩背景刷
-  // globalThis.EN_FontColor_Format_Brush = false; //多彩文字刷
+  // globalThis.EN_BG_Format_Brush = false; // background colour brush
+  // globalThis.EN_FontColor_Format_Brush = false; // font colour brush
   // globalThis.EN_Text_Format_Brush = false;
 }
 
@@ -401,13 +400,13 @@ export function setHeader(_str: string) {
     let matchstr
     const match = linetext.match(regex);
     if (match) matchstr = match[0].trim();
-    if (_str == matchstr)   //转换的跟原来的一致就取消标题
+    if (_str == matchstr)   // same level as before: remove the heading
     {
       newstr = linetext.replace(regex, "$1");
     } else {
-      if (_str == "") {   //若为标题，转为普通文本
+      if (_str == "") {   // heading -> plain text
         newstr = linetext.replace(regex, "$1");
-      } else {  //列表、引用，先转为普通文本，再转为标题
+      } else {  // list / quote: convert to plain text first, then to a heading
         newstr = linetext.replace(/^\s*(#*|\>|\-|\d+\.)\s*/m, "");
         newstr = _str + " " + newstr;
       }
@@ -431,10 +430,10 @@ export function setFormateraser(app: App, plugin: cMenuToolbarPlugin) {
       plugin.setEN_Text_Format_Brush(true);
       // globalThis.EN_Text_Format_Brush = true;
       if (plugin.Temp_Notice) {
-        if (plugin.Temp_Notice.noticeEl.innerText != t("Clear formatting brush ON!\nClick the  mouse middle or right key to close the formatting-brush"))
-          plugin.Temp_Notice = new Notice(t("Clear formatting brush ON!\nClick the  mouse middle or right key to close the formatting-brush"), 0);
+        if (plugin.Temp_Notice.noticeEl.innerText != "Clear formatting brush ON!\nClick the  mouse middle or right key to close the formatting-brush")
+          plugin.Temp_Notice = new Notice("Clear formatting brush ON!\nClick the  mouse middle or right key to close the formatting-brush", 0);
       }
-      else plugin.Temp_Notice = new Notice(t("Clear formatting brush ON!\nClick the  mouse middle or right key to close the formatting-brush"), 0);
+      else plugin.Temp_Notice = new Notice("Clear formatting brush ON!\nClick the  mouse middle or right key to close the formatting-brush", 0);
 
     } else {
       let mdText = /(^#+\s|^#(?=\s)|^\>|^\- \[( |x)\]|^\+ |\<[^\<\>]+?\>|^1\. |^\s*\- |^\-+$|^\*+$)/mg;
@@ -537,7 +536,7 @@ export function cMenuToolbarPopover(
         }
       }
       cMenuToolbar.setAttribute("id", "cMenuToolbarModalBar");
-      //二级弹出菜单
+      // second-level popover bar
 
       let PopoverMenu = createEl("div");
       PopoverMenu.addClass("cMenuToolbarpopover");
@@ -601,9 +600,9 @@ export function cMenuToolbarPopover(
           let _btn: any;
 
           if (btnwidth >= leafwidth - 26 * 4 && leafwidth > 100) {
-            //说明已经溢出
+            // the toolbar overflows
             plugin.setIS_MORE_Button(true);
-            // globalThis.IS_MORE_Button = true; //需要添加更多按钮
+            // globalThis.IS_MORE_Button = true; // a "more" button is needed
             _btn = new ButtonComponent(cMenuToolbarPopoverBar);
           } else _btn = new ButtonComponent(cMenuToolbar);
 
@@ -634,7 +633,7 @@ export function cMenuToolbarPopover(
             item.SubmenuCommands.forEach(
               (subitem: { name: string; id: any; icon: string }) => {
                 let hotkey = getHotkey(app, subitem.id);
-                hotkey == "–" ? tip = subitem.name : tip = subitem.name + "(" + hotkey + ")";
+                hotkey == "-" ? tip = subitem.name : tip = subitem.name + "(" + hotkey + ")";
                 let sub_btn = new ButtonComponent(submenu)
                   .setTooltip(tip)
                   .setClass("menu-item")
@@ -670,7 +669,7 @@ export function cMenuToolbarPopover(
             let button2 = new ButtonComponent(cMenuToolbar);
             button2
               .setClass("cMenuToolbarCommandsubItem-font-color")
-              .setTooltip(t("Font Colors"))
+              .setTooltip("Font Colors")
               .onClick(() => {
                 //@ts-ignore
                 app.commands.executeCommandById(item.id);
@@ -705,13 +704,13 @@ export function cMenuToolbarPopover(
               let button3 = new ButtonComponent(el);
               button3
                 .setIcon("paintbrush")
-                .setTooltip(t("Format Brush"))
+                .setTooltip("Format Brush")
                 .onClick(() => {
                   quiteFormatbrushes(plugin);
                   plugin.setEN_FontColor_Format_Brush(true);
                   //  globalThis.EN_FontColor_Format_Brush = true;
                   plugin.Temp_Notice = new Notice(
-                    t("Font-Color formatting brush ON!"),
+                    "Font-Color formatting brush ON!",
                     0
                   );
 
@@ -719,7 +718,7 @@ export function cMenuToolbarPopover(
                 let button4 = new ButtonComponent(el);
                 button4
                   .setIcon("palette")
-                  .setTooltip(t("Custom Font Color"))
+                  .setTooltip("Custom Font Color")
                   .onClick(() => {
                     app.setting.open();
                     app.setting.openTabById("editing-toolbar");
@@ -734,7 +733,7 @@ export function cMenuToolbarPopover(
             let button2 = new ButtonComponent(cMenuToolbar);
             button2
               .setClass("cMenuToolbarCommandsubItem-font-color")
-              .setTooltip(t("Background color"))
+              .setTooltip("Background color")
               .onClick(() => {
                 //@ts-ignore
                 app.commands.executeCommandById(item.id);
@@ -769,13 +768,13 @@ export function cMenuToolbarPopover(
               let button3 = new ButtonComponent(el);
               button3
                 .setIcon("paintbrush")
-                .setTooltip(t("Format Brush"))
+                .setTooltip("Format Brush")
                 .onClick(() => {
                   quiteFormatbrushes(plugin);
                   plugin.setEN_BG_Format_Brush(true);
                   //  globalplugin.EN_BG_Format_Brush = true;
                   plugin.Temp_Notice = new Notice(
-                    t("Font-Color formatting brush ON!"),
+                    "Font-Color formatting brush ON!",
                     0
                   );
 
@@ -783,7 +782,7 @@ export function cMenuToolbarPopover(
                 let button4 = new ButtonComponent(el);
                 button4
                   .setIcon("palette")
-                  .setTooltip(t("Custom Backgroud Color"))
+                  .setTooltip("Custom Backgroud Color")
                   .onClick(() => {
                     app.setting.open();
                     app.setting.openTabById("editing-toolbar");
@@ -798,13 +797,13 @@ export function cMenuToolbarPopover(
           } else {
             let button;
             if (btnwidth >= leafwidth - 26 * 4 && leafwidth > 100) {
-              //说明已经溢出
+              // the toolbar overflows
               plugin.setIS_MORE_Button(true);
-              //globalpluginIS_MORE_Button = true; //需要添加更多按钮
+              //globalpluginIS_MORE_Button = true; // a "more" button is needed
               button = new ButtonComponent(cMenuToolbarPopoverBar);
             } else button = new ButtonComponent(cMenuToolbar);
             let hotkey = getHotkey(app, item.id);
-            hotkey == "–" ? tip = item.name : tip = item.name + "(" + hotkey + ")";
+            hotkey == "-" ? tip = item.name : tip = item.name + "(" + hotkey + ")";
             button.setTooltip(tip).onClick(() => {
               //@ts-ignore
               app.commands.executeCommandById(item.id);

@@ -6,7 +6,6 @@ import { selfDestruct, cMenuToolbarPopover, checkHtml } from "../modals/cMenuToo
 import Sortable from "sortablejs";
 import { debounce } from "obsidian";
 import { GenNonDuplicateID } from "../util/util";
-import { t } from '../translations/helper';
 
 const CUSTOM_COLOR_SLOTS = [1, 2, 3, 4, 5] as const;
 type CustomColorKey = `custom_bg${typeof CUSTOM_COLOR_SLOTS[number]}` | `custom_fc${typeof CUSTOM_COLOR_SLOTS[number]}`;
@@ -67,11 +66,11 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       text: "pkmer.cn",
       href: "https://pkmer.cn/show/20230329145815",
     });
-    containerEl.createEl("h2", { text: t("Plugin Settings") });
+    containerEl.createEl("h2", { text: "Plugin Settings" });
     new Setting(containerEl)
-      .setName(t('Editing Toolbar append method'))
+      .setName("Editing Toolbar append method")
       .setDesc(
-        t('Choose where Editing Toolbar will append upon regeneration. To see the change, hit the refresh button below, or in the status bar menu.')
+        "Choose where Editing Toolbar will append upon regeneration. To see the change, hit the refresh button below, or in the status bar menu."
       )
       .addDropdown((dropdown) => {
         let methods: Record<string, string> = {};
@@ -85,10 +84,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           });
       });
     new Setting(containerEl)
-      .setName(t('Editing Toolbar aesthetic')
+      .setName("Editing Toolbar aesthetic"
       )
       .setDesc(
-        t('Choose between a glass morphism ,tiny and default style for Editing Toolbar. To see the change, hit the refresh button below, or in the status bar menu.')
+        "Choose between a glass morphism ,tiny and default style for Editing Toolbar. To see the change, hit the refresh button below, or in the status bar menu."
       )
       .addDropdown((dropdown) => {
         let aesthetics: Record<string, string> = {};
@@ -107,9 +106,9 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           });
       });
     new Setting(containerEl)
-      .setName(t('Editing Toolbar position')
+      .setName("Editing Toolbar position"
       )
-      .setDesc(t('Choose between fixed position or cursor following mode.')
+      .setDesc("Choose between fixed position , cursor following  or Top mode ."
       )
       .addDropdown((dropdown) => {
         let posotions: Record<string, string> = {};
@@ -125,10 +124,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       });
     if (this.plugin.settings.positionStyle == "top") {
       new Setting(containerEl)
-        .setName(t('Editing Toolbar Auto-hide')
+        .setName("Editing Toolbar Auto-hide"
         )
         .setDesc(
-          t('The toolbar is displayed when the mouse moves over it, otherwise it is automatically hidden')
+          "The toolbar is displayed when the mouse moves over it, otherwise it is automatically hidden"
         )
         .addToggle(toggle => toggle.setValue(this.plugin.settings?.autohide)
           .onChange((value) => {
@@ -142,10 +141,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     }
     if (this.plugin.settings.positionStyle == "fixed") {
       new Setting(containerEl)
-        .setName(t('Editing Toolbar columns')
+        .setName("Editing Toolbar columns"
         )
         .setDesc(
-          t('Choose the number of columns per row to display on Editing Toolbar. To see the change, hit the refresh button below, or in the status bar menu.')
+          "Choose the number of columns per row to display on Editing Toolbar. To see the change, hit the refresh button below, or in the status bar menu."
         )
         .addSlider((slider) => {
           slider
@@ -167,10 +166,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
 
 
     new Setting(containerEl)
-      .setName(t('Mobile enabled or not')
+      .setName("Mobile enabled or not"
       )
       .setDesc(
-        t("Whether to enable on mobile devices with device width less than 768px, the default is disable.")
+        "Whether to enable on mobile devices with device width less than 768px, the default is disable."
       )
       .addToggle(toggle => toggle.setValue(this.plugin.settings?.isLoadOnMobile??false)
         .onChange((value) => {
@@ -181,17 +180,17 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           }, 100);
         }));
     new Setting(containerEl)
-      .setName(t('Editing Toolbar refresh')
+      .setName("Editing Toolbar refresh"
       )
       .setDesc(
-        t("Editing Toolbar will only refresh automatically after you have either added or deleted a command from it. To see UI changes to cMenuToolbar (above settings changes) use the refresh button. If you forget to refresh in settings, no worries. There is also a refresh button in the cMenuToolbar status bar menu.")
+        "Editing Toolbar will only refresh automatically after you have either added or deleted a command from it. To see UI changes to cMenuToolbar (above settings changes) use the refresh button. If you forget to refresh in settings, no worries. There is also a refresh button in the cMenuToolbar status bar menu."
       )
       .addButton((reloadButton) => {
         reloadButton
           .setIcon("cMenuToolbarReload")
           .setClass("cMenuToolbarSettingsButton")
           .setClass("cMenuToolbarSettingsButtonRefresh")
-          .setTooltip(t("Refresh"))
+          .setTooltip("Refresh")
           .onClick(() => {
             setTimeout(() => {
               dispatchEvent(new Event("cMenuToolbar-NewCommand"));
@@ -216,8 +215,8 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     };
 
     new Setting(containerEl)
-      .setName(t('🎨 Set custom background'))
-      .setDesc(t('Click on the picker to adjust the colour'))
+      .setName("Custom background colours")
+      .setDesc("Click on the picker to adjust the colour")
       .setClass('custom_bg')
       .then((setting) => addColorPickers(setting, "custom_bg"));
 
@@ -239,21 +238,21 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName(t('🖌️ Set custom font color'))
-      .setDesc(t('Click on the picker to adjust the colour'))
+      .setName("Custom font colours")
+      .setDesc("Click on the picker to adjust the colour")
       .setClass('custom_font')
       .then((setting) => addColorPickers(setting, "custom_fc"));
 
     new Setting(containerEl)
-      .setName(t('Editing Toolbar commands')
+      .setName("Editing Toolbar commands"
       )
       .setDesc(
-        t("Add a command onto Editing Toolbar from Obsidian's commands library. To reorder the commands, drag and drop the command items. To delete them, use the delete buttom to the right of the command item. Editing Toolbar will not automaticaly refresh after reordering commands. Use the refresh button above.")
+        "Add a command onto Editing Toolbar from Obsidian's commands library. To reorder the commands, drag and drop the command items. To delete them, use the delete buttom to the right of the command item. Editing Toolbar will not automaticaly refresh after reordering commands. Use the refresh button above."
       )
       .addButton((addButton) => {
         addButton
           .setIcon("cMenuToolbarAdd")
-          .setTooltip(t("Add"))
+          .setTooltip("Add")
           .setClass("cMenuToolbarSettingsButton")
           .setClass("cMenuToolbarSettingsButtonAdd")
           .onClick(() => {
@@ -319,7 +318,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .addButton((deleteButton) => {
             deleteButton
               .setIcon("cMenuToolbarDelete")
-              .setTooltip(t("Delete"))
+              .setTooltip("Delete")
               .setClass("cMenuToolbarSettingsButton")
               .setClass("cMenuToolbarSettingsButtonDelete")
               .onClick(async () => {
@@ -334,8 +333,8 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           });
 
 
-        if (newCommand.id == "cMenuToolbar-plugin:change-font-color") return;  //修改字体颜色指令单独处理
-        if (newCommand.id == "cMenuToolbar-plugin:change-background-color") return;  //修改字体颜色指令单独处理
+        if (newCommand.id == "cMenuToolbar-plugin:change-font-color") return;  // colour commands are handled separately
+        if (newCommand.id == "cMenuToolbar-plugin:change-background-color") return;  // colour commands are handled separately
 
         const cMenuToolbarCommandsContainer_sub = setting.settingEl.createEl("div", {
           cls: "cMenuToolbarSettingsTabsContainer_sub",
@@ -379,7 +378,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                 this.plugin.saveSettings();
               }
             } else if (command.to.className === "cMenuToolbarSettingsTabsContainer") {
-              // 从子菜单拖动到父菜单的逻辑
+              // dragged from a submenu to the top level
               const arrayResult = this.plugin.settings.menuCommands;
 
               let cmdindex = getComandindex(command.target.parentElement.dataset["id"], arrayResult);
@@ -396,7 +395,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                 console.error('Subresult is undefined.');
               }
             } else if (command.from.className === "cMenuToolbarSettingsTabsContainer") {
-              // 从父菜单拖动到子菜单的逻辑
+              // dragged from the top level into a submenu
               const arrayResult = this.plugin.settings.menuCommands;
               const fromDatasetId = command.target.parentElement.dataset["id"];
 
@@ -448,7 +447,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
             .addButton((changename) => {
               changename
                 .setIcon("pencil")
-                .setTooltip(t("Change Command name"))
+                .setTooltip("Change Command name")
                 .setClass("cMenuToolbarSettingsButton")
                 .onClick(async () => {
                   new ChangeCmdname(this.app, this.plugin, subCommand, true).open();
@@ -457,7 +456,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
             .addButton((deleteButton) => {
               deleteButton
                 .setIcon("cMenuToolbarDelete")
-                .setTooltip(t("Delete"))
+                .setTooltip("Delete")
                 .setClass("cMenuToolbarSettingsButton")
                 .setClass("cMenuToolbarSettingsButtonDelete")
                 .onClick(async () => {
@@ -492,7 +491,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .addButton((changename) => {
             changename
               .setIcon("pencil")
-              .setTooltip(t("Change Command name"))
+              .setTooltip("Change Command name")
               .setClass("cMenuToolbarSettingsButton")
               .onClick(async () => {
                 new ChangeCmdname(this.app, this.plugin, newCommand, false).open();
@@ -501,7 +500,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .addButton((addsubButton) => {
             addsubButton
               .setIcon("cMenuToolbarSub")
-              .setTooltip(t("Add submenu"))
+              .setTooltip("Add submenu")
               .setClass("cMenuToolbarSettingsButton")
               .setClass("cMenuToolbarSettingsButtonaddsub")
               .onClick(async () => {
@@ -519,7 +518,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .addButton((addsubButton) => {
             addsubButton
               .setIcon("vertical-split")
-              .setTooltip(t("add hr"))
+              .setTooltip("add hr")
               .setClass("cMenuToolbarSettingsButton")
               .setClass("cMenuToolbarSettingsButtonaddsub")
               .onClick(async () => {
@@ -537,7 +536,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .addButton((deleteButton) => {
             deleteButton
               .setIcon("cMenuToolbarDelete")
-              .setTooltip(t("Delete"))
+              .setTooltip("Delete")
               .setClass("cMenuToolbarSettingsButton")
               .setClass("cMenuToolbarSettingsButtonDelete")
               .onClick(async () => {

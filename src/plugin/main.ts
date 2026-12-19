@@ -25,7 +25,6 @@ import addIcons, {
 
 import { setMenuVisibility } from "../util/statusBarConstants";
 import { fullscreenMode, workplacefullscreenMode } from "../util/fullscreen";
-import { t } from "../translations/helper";
 
 
 
@@ -205,7 +204,7 @@ export default class cMenuToolbarPlugin extends Plugin {
     let isLoadOnMobile = this.settings?.isLoadOnMobile ? this.settings.isLoadOnMobile : false;
     if (Platform.isMobileApp && !isLoadOnMobile) {
       if (screenWidth <= 768) {
-        // 移动设备且屏幕宽度小于等于 768px，默认不开启toolbar
+        // mobile device with a screen width <= 768px: toolbar is off by default
         console.log("editing toolbar disable loading on mobile");
         return false;
       }
@@ -358,7 +357,7 @@ export default class cMenuToolbarPlugin extends Plugin {
 
         const editor =  app.workspace.activeLeaf.view?.editor;
         try {
-          await window.navigator.clipboard.writeText(editor.getSelection()); // 使用 window.navigator.clipboard.writeText() 方法将选定的文本写入剪贴板
+          await window.navigator.clipboard.writeText(editor.getSelection()); // write the selected text to the clipboard
           app.commands.executeCommandById("editor:focus");
         } catch (error) {
           console.error("Copy failed:", error);
@@ -373,9 +372,9 @@ export default class cMenuToolbarPlugin extends Plugin {
       callback: async () => {
         const editor =  app.workspace.activeLeaf.view?.editor;
         try {
-          var replaceSelection = editor.replaceSelection; // 获取编辑器的替换选区方法
-          var text = await window.navigator.clipboard.readText(); // 使用 window.navigator.clipboard.readText() 方法读取剪贴板中的文本
-          if(text)  replaceSelection.apply(editor, [text]); // 将读取的文本替换当前选区
+          var replaceSelection = editor.replaceSelection; 
+          var text = await window.navigator.clipboard.readText(); // read the text from the clipboard
+          if(text)  replaceSelection.apply(editor, [text]); // replace the current selection with it
           app.commands.executeCommandById("editor:focus");
         } catch (error) {
           console.error("Paste failed:", error);
@@ -391,8 +390,8 @@ export default class cMenuToolbarPlugin extends Plugin {
 
         const editor =  app.workspace.activeLeaf.view?.editor;
         try {
-          await window.navigator.clipboard.writeText(editor.getSelection()); // 使用 window.navigator.clipboard.writeText() 方法将选定的文本写入剪贴板
-          editor.replaceSelection(""); // 清空选定的文本
+          await window.navigator.clipboard.writeText(editor.getSelection()); // write the selected text to the clipboard
+          editor.replaceSelection(""); // remove the selected text
           app.commands.executeCommandById("editor:focus");
         } catch (error) {
           console.error("Cut failed:", error);
@@ -656,7 +655,7 @@ export default class cMenuToolbarPlugin extends Plugin {
       const statusBarIconRect = this.statusBarIcon.getBoundingClientRect();
 
       const menu = new Menu().addItem((item) => {
-        item.setTitle(t("Hide & Show"));
+        item.setTitle("Hide & Show");
         requireApiVersion("0.15.0") ? item.setSection("settings") : true;
         const itemDom = (item as any).dom as HTMLElement;
         const toggleComponent = new ToggleComponent(itemDom)

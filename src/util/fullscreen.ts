@@ -72,8 +72,8 @@ export function fullscreenMode(app: App) {
         TYPE_ON_FULL_SCREEN_CHANGE = 'onmozfullscreenchange';
     }
     else if (!("requestFullscreen" in DOC_EL)) {
-        // throw "\u5F53\u524D\u6D4F\u89C8\u5668\u4E0D\u652F\u6301Fullscreen API !";
-        console.log("\u5F53\u524D\u6D4F\u89C8\u5668\u4E0D\u652F\u6301Fullscreen API !");
+        // throw "The Fullscreen API is not supported.";
+        console.log("The Fullscreen API is not supported.");
     }
     const leaf = app.workspace.getActiveViewOfType(MarkdownView)
     if (!leaf)
