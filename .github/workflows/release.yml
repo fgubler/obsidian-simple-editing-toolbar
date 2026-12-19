@@ -1,11 +1,12 @@
 name: Release Obsidian plugin
 
 # Builds the plugin and attaches main.js, manifest.json and styles.css to a GitHub release.
-# Triggered by pushing a tag that equals the version in manifest.json (e.g. 1.0.0).
+# Triggered by pushing a version tag that equals the version in manifest.json (e.g. 1.0.0).
+# The release is created as a draft: review the attached files, then publish it by hand.
 on:
   push:
     tags:
-      - "*"
+      - "[0-9]+.[0-9]+.[0-9]+"
 
 permissions:
   contents: write
@@ -13,6 +14,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       # Actions are pinned to commit SHAs; only first-party GitHub actions are used.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -42,4 +44,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --generate-notes
+        run: gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --generate-notes --draft

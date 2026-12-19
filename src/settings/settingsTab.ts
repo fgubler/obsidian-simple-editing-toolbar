@@ -37,6 +37,7 @@ function percentToAlpha(percent: number): string {
 
 export class cMenuToolbarSettingTab extends PluginSettingTab {
   plugin: cMenuToolbarPlugin;
+  private sortables: Sortable[] = [];
   constructor(app: App, plugin: cMenuToolbarPlugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -47,8 +48,16 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     if (this.containerEl.isConnected && this.containerEl.isShown()) this.display();
   }
 
+  private destroySortables(): void {
+    this.sortables.forEach((sortable) => sortable.destroy());
+    this.sortables = [];
+  }
+
   display(): void {
     const { containerEl } = this;
+    // The tab is rebuilt after most changes: keep the scroll position.
+    const scrollTop = containerEl.scrollTop;
+    this.destroySortables();
     containerEl.empty();
     new Setting(containerEl)
       .setName("Toolbar append method")
@@ -92,9 +101,9 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       .setDesc("Choose between a fixed position, following the cursor, or the top of the editor."
       )
       .addDropdown((dropdown) => {
-        let posotions: Record<string, string> = {};
-        POSITION_STYLES.map((posotion: string) => (posotions[posotion] = posotion));
-        dropdown.addOptions(posotions);
+        let positions: Record<string, string> = {};
+        POSITION_STYLES.map((position: string) => (positions[position] = position));
+        dropdown.addOptions(positions);
         dropdown
           .setValue(this.plugin.settings.positionStyle)
           .onChange((positionStyle: string) => {
@@ -265,7 +274,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       this.plugin.scheduleRefresh(300);
     };
     let dragele = "";
-    Sortable.create(cMenuToolbarCommandsContainer, {
+    this.sortables.push(Sortable.create(cMenuToolbarCommandsContainer, {
       group: "item",
       animation: 500,
       draggable: ".setting-item",
@@ -282,8 +291,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       onStart: function (evt) {
         dragele = evt.item.className;
       },
-
-    });
+    }));
 
 
     this.plugin.settings.menuCommands.forEach((newCommand: ToolbarCommand, index: number) => {
@@ -325,7 +333,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           cls: "cMenuToolbarSettingsTabsContainer_sub",
         });
         lists.set(cMenuToolbarCommandsContainer_sub, subCommands);
-        Sortable.create(cMenuToolbarCommandsContainer_sub, {
+        this.sortables.push(Sortable.create(cMenuToolbarCommandsContainer_sub, {
           group: {
             name: "item",
             pull: true,
@@ -351,7 +359,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
             dragele = evt.item.className;
           },
           onSort: onSort(cMenuToolbarCommandsContainer_sub),
-        });
+        }));
 
 
 
@@ -392,7 +400,6 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                   this.plugin.scheduleRefresh(100);
                 });
             });
-          subsetting.nameEl;
 
         });
       } else {
@@ -466,14 +473,13 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
 
 
       }
-      //    setting.nameEl;
     });
 
-
-
-
+    containerEl.scrollTop = scrollTop;
   }
+
   hide(): void {
+    this.destroySortables();
     super.hide();
     this.plugin.scheduleRefresh(100);
   }

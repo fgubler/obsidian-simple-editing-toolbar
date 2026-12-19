@@ -9,7 +9,7 @@ const ALLOWED_ELEMENTS = new Set([
 
 /** Presentation and geometry attributes. No event handlers, no href, no external references. */
 const ALLOWED_ATTRIBUTES = new Set([
-  "viewBox", "width", "height", "version", "focusable", "class", "id",
+  "viewBox", "width", "height", "version", "focusable", "id",
   "fill", "fill-rule", "fill-opacity", "clip-rule", "opacity",
   "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
   "stroke-dasharray", "stroke-dashoffset", "stroke-opacity",
@@ -20,6 +20,8 @@ const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i;
 /** The only ids the plugin needs: the parts of the two colour icons that are recoloured. */
 const ALLOWED_IDS = new Set(["change-font-color-icon", "change-background-color-icon"]);
 const MAX_NODES = 500;
+/** Longer markup is not parsed at all. */
+export const MAX_ICON_MARKUP_LENGTH = 100000;
 
 /** True if the icon value is inline SVG markup rather than the id of a registered icon. */
 export function isSvgMarkup(icon: string | undefined): icon is string {
@@ -44,7 +46,6 @@ function sanitizeStyle(style: string): string {
 function isSafeAttributeValue(name: string, value: string): boolean {
   if (value.length > 20000) return false;
   if (name === "id") return ALLOWED_IDS.has(value);
-  if (name === "class") return /^[\w\s-]*$/.test(value);
   if (name === "fill" || name === "stroke") return SAFE_COLOR.test(value);
   // No url(...) references, no CSS/character escapes, no scripts, no markup.
   return !/url\s*\(|javascript:|[<>\\&]/i.test(value);
@@ -56,6 +57,7 @@ function isSafeAttributeValue(name: string, value: string): boolean {
  * loaded) and then copied node by node.
  */
 export function sanitizeSvg(markup: string): SVGSVGElement | null {
+  if (markup.length > MAX_ICON_MARKUP_LENGTH) return null;
   const source = new DOMParser().parseFromString(markup, "text/html").body.querySelector("svg");
   if (!source) return null;
 

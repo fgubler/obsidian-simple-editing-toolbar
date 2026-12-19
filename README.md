@@ -30,14 +30,16 @@ Everything that was added upstream after 2.4.16 is intentionally not part of thi
   in submenus, separated by dividers and given another icon (built-in icons or your own SVG).
 - Font colour and background colour palettes with five custom colours each, and "format brushes" that apply a
   colour (or clear the formatting) on every new selection until switched off with the middle or right mouse button.
-- A status bar button to show/hide the toolbar, add a command, refresh the toolbar and adjust its position.
-- When the toolbar is wider than the editor, the remaining buttons move to a second row behind a "more" button.
+- A status bar button (desktop and tablets; phones have no status bar) to show/hide the toolbar, add a command,
+  refresh the toolbar and adjust its position.
+- In the top position, when the toolbar is wider than the editor, the remaining buttons move to a second row
+  behind a "more" button.
 
 ### Built-in commands
 
 | Command | What it does |
 | --- | --- |
-| Header 1–6, Remove header level | Sets or removes the heading level of the current line |
+| Header 1–6, Remove header level (``Ctrl/Cmd+` ``) | Sets or removes the heading level of the current line |
 | Toggle underline / superscript / subscript | Wraps the selection in `<u>`, `<sup>`, `<sub>` |
 | Toggle left / right / center / justify | Wraps the selection in `<p align="...">` or `<center>` |
 | Toggle codeblock, Toggle hrline | Inserts a fenced code block or a `---` divider |
@@ -46,6 +48,8 @@ Everything that was added upstream after 2.4.16 is intentionally not part of thi
 | indent / unindent list, undo, redo, copy, cut, paste | Editor actions as toolbar buttons |
 | Fullscreen focus mode (`Ctrl/Cmd+Shift+F11`) | Shows the editor area in fullscreen |
 | Workplace fullscreen (`Ctrl/Cmd+F11`) | Hides both sidebars and the ribbon |
+
+The names in the table are descriptive; the exact command names in the command palette differ slightly.
 
 Obsidian's own editor commands (bold, italics, lists, links, tables, ...) are also offered as toolbar-friendly
 variants that return the focus to the editor.
@@ -56,8 +60,12 @@ variants that return the focus to the editor.
 - The clipboard is only read or written when you run the copy, cut or paste command.
 - Settings are stored only in the plugin's `data.json` inside your vault.
 - A few undocumented Obsidian internals are used because no public API exists for them: running and listing
-  commands, reading hotkeys for the button tooltips, opening the plugin's settings tab, and reading cursor
-  coordinates for the "following" toolbar. None of them leaves the application.
+  commands, reading the hotkey of a toolbar command for its tooltip, opening the plugin's settings tab, cursor
+  coordinates and the editor element for the "following" toolbar, the editor's list indent/unindent helpers,
+  showing/hiding the ribbon in workspace fullscreen, and the editor of the optional Thino plugin's view. None of
+  this data leaves the application.
+- Custom SVG icons are reduced to plain shapes before they are displayed; a damaged settings file falls back to
+  defaults value by value.
 
 ## Installation
 
@@ -74,7 +82,7 @@ migrated automatically.
 
 ## Building
 
-Requires Node.js 22 or newer.
+Requires Node.js 22.22 or newer (tested with Node.js 24).
 
 ```sh
 npm ci --ignore-scripts

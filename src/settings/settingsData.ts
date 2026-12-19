@@ -1,3 +1,5 @@
+import { isSafeColor } from "../util/util";
+
 export const APPEND_METHODS = ["body", "workspace"];
 export const AESTHETIC_STYLES = ["glass", "default", "tiny"];
 export const POSITION_STYLES = ["fixed", "following", "top"];
@@ -11,7 +13,7 @@ export const DIVIDER_ID = "cMenuToolbar-Divider-Line";
 export const FONT_COLOR_COMMAND_ID = COMMAND_PREFIX + "change-font-color";
 export const BACKGROUND_COLOR_COMMAND_ID = COMMAND_PREFIX + "change-background-color";
 
-/** An entry of the toolbar: a command, a divider or a submenu. New entries only get these fields. */
+/** An entry of the toolbar: a command, a divider or a submenu. Only these fields are stored. */
 export interface ToolbarCommand {
   id: string;
   name: string;
@@ -40,22 +42,62 @@ export interface cMenuToolbarSettings extends Record<CustomBackgroundKey | Custo
   isLoadOnMobile: boolean;
 }
 
-function migrateCommandIds(commands: ToolbarCommand[]): void {
-  for (const command of commands) {
-    if (typeof command.id === "string" && command.id.startsWith(LEGACY_COMMAND_PREFIX)) {
-      command.id = COMMAND_PREFIX + command.id.slice(LEGACY_COMMAND_PREFIX.length);
-    }
-    if (Array.isArray(command.SubmenuCommands)) migrateCommandIds(command.SubmenuCommands);
-  }
+function migrateCommandId(id: string): string {
+  return id.startsWith(LEGACY_COMMAND_PREFIX) ? COMMAND_PREFIX + id.slice(LEGACY_COMMAND_PREFIX.length) : id;
 }
 
-/** Merges stored data over a fresh copy of the defaults. */
-export function buildSettings(stored: unknown): cMenuToolbarSettings {
-  const settings: cMenuToolbarSettings = Object.assign(structuredClone(DEFAULT_SETTINGS), stored ?? {});
-  if (!Array.isArray(settings.menuCommands)) {
-    settings.menuCommands = structuredClone(DEFAULT_SETTINGS.menuCommands);
+/**
+ * Copies the usable toolbar entries out of stored data: objects with a string id. Only id, name,
+ * icon and (on the top level) the submenu are kept; everything else is dropped.
+ */
+function cleanCommands(stored: unknown, allowSubmenus: boolean): ToolbarCommand[] {
+  if (!Array.isArray(stored)) return [];
+  const commands: ToolbarCommand[] = [];
+  for (const entry of stored as unknown[]) {
+    if (typeof entry !== "object" || entry === null) continue;
+    const { id, name, icon, SubmenuCommands } = entry as Record<string, unknown>;
+    if (typeof id !== "string") continue;
+    const command: ToolbarCommand = { id: migrateCommandId(id), name: typeof name === "string" ? name : id };
+    if (typeof icon === "string") command.icon = icon;
+    if (allowSubmenus && Array.isArray(SubmenuCommands)) command.SubmenuCommands = cleanCommands(SubmenuCommands, false);
+    commands.push(command);
   }
-  migrateCommandIds(settings.menuCommands);
+  return commands;
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number): number {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : fallback;
+}
+
+/**
+ * Builds the settings from stored data. Every value is type-checked (and clamped or replaced by
+ * its default), so that a damaged or hand-edited data.json cannot break the plugin.
+ */
+export function buildSettings(stored: unknown): cMenuToolbarSettings {
+  const settings = structuredClone(DEFAULT_SETTINGS);
+  if (typeof stored !== "object" || stored === null) return settings;
+  const data = stored as Record<string, unknown>;
+  const oneOf = (value: unknown, allowed: string[], fallback: string) =>
+    typeof value === "string" && allowed.includes(value) ? value : fallback;
+  const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
+  const color = (value: unknown, fallback: string) => (isSafeColor(value) ? value : fallback);
+
+  settings.aestheticStyle = oneOf(data.aestheticStyle, AESTHETIC_STYLES, settings.aestheticStyle);
+  settings.positionStyle = oneOf(data.positionStyle, POSITION_STYLES, settings.positionStyle);
+  settings.appendMethod = oneOf(data.appendMethod, APPEND_METHODS, settings.appendMethod);
+  settings.cMenuVisibility = bool(data.cMenuVisibility, settings.cMenuVisibility);
+  settings.autohide = bool(data.autohide, settings.autohide);
+  settings.isLoadOnMobile = bool(data.isLoadOnMobile, settings.isLoadOnMobile);
+  settings.cMenuBottomValue = clampNumber(data.cMenuBottomValue, 0, 30, settings.cMenuBottomValue);
+  settings.cMenuNumRows = Math.round(clampNumber(data.cMenuNumRows, 1, 32, settings.cMenuNumRows));
+  settings.cMenuWidth = clampNumber(data.cMenuWidth, 0, 100000, settings.cMenuWidth);
+  settings.cMenuFontColor = color(data.cMenuFontColor, settings.cMenuFontColor);
+  settings.cMenuBackgroundColor = color(data.cMenuBackgroundColor, settings.cMenuBackgroundColor);
+  for (const slot of CUSTOM_COLOR_SLOTS) {
+    settings[`custom_bg${slot}`] = color(data[`custom_bg${slot}`], settings[`custom_bg${slot}`]);
+    settings[`custom_fc${slot}`] = color(data[`custom_fc${slot}`], settings[`custom_fc${slot}`]);
+  }
+  if (Array.isArray(data.menuCommands)) settings.menuCommands = cleanCommands(data.menuCommands, true);
   return settings;
 }
 

@@ -72,7 +72,11 @@ export function buildColorPalette(
       const td = tr.createEl("td");
       td.style.backgroundColor = color;
       td.createSpan();
-      td.addEventListener("click", () => onPick(color));
+      td.addEventListener("click", (event) => {
+        // Do not let the click reach the colour button, which would run the colour command again.
+        event.stopPropagation();
+        onPick(color);
+      });
     }
   }
   return wrapper;

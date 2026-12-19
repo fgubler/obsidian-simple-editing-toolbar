@@ -1,5 +1,5 @@
 import { Editor, ItemView, Menu, Notice, Platform, Plugin, setIcon } from "obsidian";
-import { getActiveEditor, getToolbarView, wait } from "../util/util";
+import { getActiveEditor, getToolbarView, getWorkspaceDocuments, wait } from "../util/util";
 import { CommandPicker, openSlider } from "../modals/suggesterModals";
 import { cMenuToolbarSettingTab } from "../settings/settingsTab";
 import {
@@ -16,7 +16,7 @@ import {
   resetToolbar,
 } from "../modals/cMenuToolbarModal";
 import { buildSettings, cMenuToolbarSettings } from "../settings/settingsData";
-import addIcons from "../icons/customIcons";
+import addIcons, { removeIcons } from "../icons/customIcons";
 import { setMenuVisibility } from "../util/statusBarConstants";
 import { fullscreenMode, workplacefullscreenMode } from "../util/fullscreen";
 
@@ -134,7 +134,11 @@ export default class cMenuToolbarPlugin extends Plugin {
 
     addIcons();
     this.generateCommands();
-    this.app.workspace.onLayoutReady(() => this.setupStatusBar());
+    this.app.workspace.onLayoutReady(() => {
+      this.setupStatusBar();
+      // Pop-out windows that are already open when the plugin is enabled.
+      getWorkspaceDocuments(this.app).forEach((doc) => { if (doc !== document) this.init_evt(doc); });
+    });
 
     this.init_evt(document);
     this.registerEvent(this.app.workspace.on("window-open", (_workspaceWindow, win) => this.init_evt(win.document)));
@@ -153,13 +157,15 @@ export default class cMenuToolbarPlugin extends Plugin {
     this.unloaded = true;
     quiteFormatbrushes(this);
     selfDestruct(this.app);
+    removeIcons();
+    getWorkspaceDocuments(this.app).forEach((doc) => doc.body.classList.remove("auto-hide-header"));
   }
 
   /** Rebuilds the toolbar (and the settings tab, if it is open) from the current settings. */
   refreshToolbar = (): void => {
     if (this.unloaded) return;
     selfDestruct(this.app);
-    cMenuToolbarPopover(this.app, this);
+    if (this.settings.cMenuVisibility) cMenuToolbarPopover(this.app, this);
     this.settingTab.redisplayIfVisible();
   };
 

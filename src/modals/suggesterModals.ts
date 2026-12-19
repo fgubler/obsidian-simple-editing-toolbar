@@ -1,8 +1,8 @@
 import type cMenuToolbarPlugin from "../plugin/main";
 import { appIcons } from "../icons/appIcons";
 import { Command, FuzzyMatch, FuzzySuggestModal, Modal, Notice, SliderComponent, TextAreaComponent, TextComponent, debounce, setIcon } from "obsidian";
-import { findmenuID } from "../util/util";
 import { setBottomValue } from "../util/statusBarConstants";
+import { MAX_ICON_MARKUP_LENGTH } from "../util/svg";
 import type { ToolbarCommand } from "../settings/settingsData";
 
 /**
@@ -17,11 +17,9 @@ function updateToolbarCommand(
   value: string
 ): void {
   const menuCommands = plugin.settings.menuCommands;
-  // Usually `command` is the stored object itself. Ids are not unique (dividers, a command in two
-  // submenus), so the lookup by id is only used to decide whether a new command has to be added.
+  // `command` is either the stored object itself or a new command that is not on the toolbar yet.
   command[property] = value;
-  const { index } = findmenuID(menuCommands, command, issub);
-  if (index < 0 && !issub) menuCommands.push(command);
+  if (!issub && !menuCommands.includes(command)) menuCommands.push(command);
 }
 
 export class ChooseFromIconList extends FuzzySuggestModal<string> {
@@ -127,6 +125,8 @@ export class CustomIcon extends Modal {
       .setPlaceholder("")
       .setValue(this.item.icon ?? "")
       .onChange(debounce(async (value: string) => {
+        // Very large markup is not worth storing: it would be parsed again on every refresh.
+        if (value.length > MAX_ICON_MARKUP_LENGTH) return;
         updateToolbarCommand(this.plugin, this.item, this.issub, "icon", value);
         await this.plugin.saveSettings();
       }, 100, true));

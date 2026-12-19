@@ -28,7 +28,7 @@ export function fullscreenMode(app: App) {
   const root = view.containerEl.closest<HTMLElement>(".workspace-tab-container");
   if (!root) return;
 
-  if (doc.fullscreenElement === root) {
+  if (doc.fullscreenElement) {
     void doc.exitFullscreen();
     return;
   }

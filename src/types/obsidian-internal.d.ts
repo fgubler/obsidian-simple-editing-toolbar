@@ -1,9 +1,13 @@
 import "obsidian";
 
 /**
- * The few undocumented Obsidian internals this plugin relies on. There is no public API for
- * running/listing commands, reading hotkeys or opening a settings tab. Everything is declared
- * as narrowly as possible and optional members are checked before use.
+ * Undocumented members of Obsidian's own classes that this plugin relies on, because there is no
+ * public API for running/listing commands, reading hotkeys or opening a settings tab. Everything
+ * is declared as narrowly as possible and optional members are checked before use.
+ *
+ * The remaining internals are declared next to their single use: `EditorInternals`
+ * (cursor coordinates, modals/cMenuToolbarModal.ts), `ListEditing` (plugin/main.ts) and the
+ * `editor`/`getMode` members of the third-party Thino view (util/util.ts, cMenuToolbarModal.ts).
  */
 declare module "obsidian" {
   interface App {
