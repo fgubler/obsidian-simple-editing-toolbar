@@ -1,56 +1,35 @@
-import type cMenuToolbarPlugin from "src/plugin/main";
-import { CommandPicker, ChooseFromIconList, ChangeCmdname } from "src/modals/suggesterModals";
+import type cMenuToolbarPlugin from "../plugin/main";
+import { CommandPicker, ChooseFromIconList, ChangeCmdname } from "../modals/suggesterModals";
 import { App, Setting, PluginSettingTab, Command } from "obsidian";
-import { APPEND_METHODS, AESTHETIC_STYLES, POSITION_STYLES } from "src/settings/settingsData";
-import { selfDestruct, cMenuToolbarPopover, checkHtml } from "src/modals/cMenuToolbarModal";
+import { APPEND_METHODS, AESTHETIC_STYLES, POSITION_STYLES } from "../settings/settingsData";
+import { selfDestruct, cMenuToolbarPopover, checkHtml } from "../modals/cMenuToolbarModal";
 import Sortable from "sortablejs";
 import { debounce } from "obsidian";
-import { GenNonDuplicateID } from "src/util/util";
-import { t } from 'src/translations/helper';
+import { GenNonDuplicateID } from "../util/util";
+import { t } from '../translations/helper';
 
-import Pickr from "@simonwep/pickr";
+const CUSTOM_COLOR_SLOTS = [1, 2, 3, 4, 5] as const;
+type CustomColorKey = `custom_bg${typeof CUSTOM_COLOR_SLOTS[number]}` | `custom_fc${typeof CUSTOM_COLOR_SLOTS[number]}`;
 
-
-function getPickrSettings(opts: {
-  isView: boolean;
-  el: HTMLElement;
-  containerEl: HTMLElement;
-  swatches: string[];
-  opacity: boolean | undefined;
-  defaultColor: string;
-}): Pickr.Options {
-  const { el, isView, containerEl, swatches, opacity, defaultColor } = opts;
-
-  return {
-    el,
-    container: isView ? document.body : containerEl,
-    theme: "nano",
-    appClass: 'toolbar-pickr',
-    swatches,
-    lockOpacity: !opacity,
-    default: defaultColor,
-    position: "left-middle",
-    components: {
-      preview: true,
-      hue: true,
-      opacity: !!opacity,
-      interaction: {
-        hex: true,
-        rgba: true,
-        hsla: true,
-        input: true,
-        cancel: true,
-        save: true,
-      },
-    },
-  };
+/** "#rrggbb" part of a "#rrggbb" or "#rrggbbaa" colour. */
+function rgbPart(color: string): string {
+  return /^#[0-9a-fA-F]{6}/.test(color) ? color.slice(0, 7) : "#000000";
 }
 
-function onPickrCancel(instance: Pickr) {
-  instance.hide();
+/** "aa" part of a "#rrggbbaa" colour, or "" if the colour is opaque. */
+function alphaPart(color: string): string {
+  return /^#[0-9a-fA-F]{8}$/.test(color) ? color.slice(7) : "";
 }
 
+function alphaToPercent(color: string): number {
+  const alpha = alphaPart(color);
+  return alpha ? Math.round((parseInt(alpha, 16) / 255) * 100) : 100;
+}
 
+function percentToAlpha(percent: number): string {
+  if (percent >= 100) return "";
+  return Math.round((Math.max(0, percent) / 100) * 255).toString(16).padStart(2, "0").toUpperCase();
+}
 
 export function getComandindex(item: any, arr: any[]): number {
   let idx;
@@ -65,7 +44,6 @@ export function getComandindex(item: any, arr: any[]): number {
 export class cMenuToolbarSettingTab extends PluginSettingTab {
   plugin: cMenuToolbarPlugin;
   appendMethod: string;
-  pickr: Pickr;
   constructor(app: App, plugin: cMenuToolbarPlugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -222,82 +200,49 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           });
       });
 
-    let isView: true;
-
+    const addColorPickers = (setting: Setting, prefix: "custom_bg" | "custom_fc") => {
+      CUSTOM_COLOR_SLOTS.forEach((slot) => {
+        const key: CustomColorKey = `${prefix}${slot}`;
+        setting.addColorPicker((picker) => {
+          picker
+            .setValue(rgbPart(this.plugin.settings[key]))
+            .onChange(async (value) => {
+              // The native picker has no alpha channel: keep the opacity that was stored before.
+              this.plugin.settings[key] = value + alphaPart(this.plugin.settings[key]);
+              await this.plugin.saveSettings();
+            });
+        });
+      });
+    };
 
     new Setting(containerEl)
       .setName(t('🎨 Set custom background'))
       .setDesc(t('Click on the picker to adjust the colour'))
       .setClass('custom_bg')
-      .then((setting) => {
-        for (let i = 0; i < 5; i++) {
-          this.pickr = Pickr.create(
-            getPickrSettings({
-              isView,
-              el: setting.controlEl.createDiv({ cls: "picker" }),
-              containerEl,
-              swatches: null,
-              opacity: true,
-              defaultColor: this.plugin.settings[`custom_bg${i + 1}`],
-            })
-          )
-            .on("save", async (color: Pickr.HSVaColor, instance: Pickr) => {
-              if (!color) return;
-              this.plugin.settings[`custom_bg${i + 1}`] = color.toHEXA().toString();
-              await this.plugin.saveSettings();
-              instance.hide();
-              instance.addSwatch(color.toHEXA().toString());
-            })
-            .on("show", () => {
-              const { result } = (this.pickr.getRoot() as any).interaction;
-              requestAnimationFrame(() =>
-                requestAnimationFrame(() => result.select())
-              );
-            })
-            .on("cancel", onPickrCancel);
+      .then((setting) => addColorPickers(setting, "custom_bg"));
 
-        }
-
-
-      })
-
-
+    new Setting(containerEl)
+      .setName("Custom background opacity")
+      .setDesc("Opacity (in percent) that is applied to all five custom background colours.")
+      .addSlider((slider) => {
+        slider
+          .setLimits(10, 100, 5)
+          .setValue(alphaToPercent(this.plugin.settings.custom_bg1))
+          .setDynamicTooltip()
+          .onChange(async (percent) => {
+            CUSTOM_COLOR_SLOTS.forEach((slot) => {
+              const key: CustomColorKey = `custom_bg${slot}`;
+              this.plugin.settings[key] = rgbPart(this.plugin.settings[key]) + percentToAlpha(percent);
+            });
+            await this.plugin.saveSettings();
+          });
+      });
 
     new Setting(containerEl)
       .setName(t('🖌️ Set custom font color'))
       .setDesc(t('Click on the picker to adjust the colour'))
       .setClass('custom_font')
-      .then((setting) => {
-
-        for (let i = 0; i < 5; i++) {
-          this.pickr = Pickr.create(
-            getPickrSettings({
-              isView,
-              el: setting.controlEl.createDiv({ cls: "picker" }),
-              containerEl,
-              swatches: null,
-              opacity: true,
-              defaultColor: this.plugin.settings[`custom_fc${i + 1}`],
-            })
-          )
-            .on("save", async (color: Pickr.HSVaColor, instance: Pickr) => {
-              if (!color) return;
-              this.plugin.settings[`custom_fc${i + 1}`] = color.toHEXA().toString();
-              await this.plugin.saveSettings();
-              instance.hide();
-              instance.addSwatch(color.toHEXA().toString());
-            })
-            .on("show", () => {
-              const { result } = (this.pickr.getRoot() as any).interaction;
-              requestAnimationFrame(() =>
-                requestAnimationFrame(() => result.select())
-              );
-            })
-            .on("cancel", onPickrCancel);
-
-        }
-
-      })
+      .then((setting) => addColorPickers(setting, "custom_fc"));
 
     new Setting(containerEl)
       .setName(t('Editing Toolbar commands')
@@ -619,7 +564,6 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     setTimeout(() => {
       dispatchEvent(new Event("cMenuToolbar-NewCommand"));
     }, 100);
-    this.pickr.destroyAndRemove();
   }
 }
 

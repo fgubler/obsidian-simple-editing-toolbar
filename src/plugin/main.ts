@@ -12,20 +12,20 @@ import {
   requireApiVersion,
   App,
 } from "obsidian";
-import { wait } from "src/util/util";
-import { CommandPicker, openSlider } from "src/modals/suggesterModals";
-import { cMenuToolbarSettingTab } from "src/settings/settingsTab";
-import { selfDestruct, cMenuToolbarPopover, isSource, quiteFormatbrushes, setFontcolor, setBackgroundcolor, setHeader, createFollowingbar, setFormateraser, isExistoolbar, resetToolbar } from "src/modals/cMenuToolbarModal";
-import { cMenuToolbarSettings, DEFAULT_SETTINGS } from "src/settings/settingsData";
+import { wait } from "../util/util";
+import { CommandPicker, openSlider } from "../modals/suggesterModals";
+import { cMenuToolbarSettingTab } from "../settings/settingsTab";
+import { selfDestruct, cMenuToolbarPopover, isSource, quiteFormatbrushes, setFontcolor, setBackgroundcolor, setHeader, createFollowingbar, setFormateraser, isExistoolbar, resetToolbar } from "../modals/cMenuToolbarModal";
+import { cMenuToolbarSettings, DEFAULT_SETTINGS } from "../settings/settingsData";
 import addIcons, {
   // addFeatherIcons,
   // addRemixIcons
   // addBoxIcons
-} from "src/icons/customIcons";
+} from "../icons/customIcons";
 
-import { setMenuVisibility } from "src/util/statusBarConstants";
-import { fullscreenMode, workplacefullscreenMode } from "src/util/fullscreen";
-import { t } from "src/translations/helper";
+import { setMenuVisibility } from "../util/statusBarConstants";
+import { fullscreenMode, workplacefullscreenMode } from "../util/fullscreen";
+import { t } from "../translations/helper";
 
 
 

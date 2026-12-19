@@ -1,10 +1,10 @@
 
-import type cMenuToolbarPlugin from "src/plugin/main";
+import type cMenuToolbarPlugin from "../plugin/main";
 import { App, Notice, requireApiVersion, ItemView,MarkdownView, ButtonComponent, WorkspaceParent, WorkspaceWindow, WorkspaceParentExt } from "obsidian";
-import { setBottomValue } from "src/util/statusBarConstants";
-import { backcolorpicker, colorpicker } from "src/util/util";
-import { t } from "src/translations/helper";
-import { cMenuToolbarSettings } from "src/settings/settingsData";
+import { setBottomValue } from "../util/statusBarConstants";
+import { backcolorpicker, colorpicker } from "../util/util";
+import { t } from "../translations/helper";
+import { cMenuToolbarSettings } from "../settings/settingsData";
 
 
 let activeDocument: Document;

@@ -1,9 +1,9 @@
-import type cMenuToolbarPlugin from "src/plugin/main";
-import { appIcons } from "src/icons/appIcons";
+import type cMenuToolbarPlugin from "../plugin/main";
+import { appIcons } from "../icons/appIcons";
 import { Notice, Command, setIcon, FuzzyMatch, FuzzySuggestModal, Modal, SliderComponent, TextAreaComponent, TextComponent, debounce, App } from "obsidian";
-import { findmenuID } from "src/util/util";
-import { setBottomValue } from "src/util/statusBarConstants";
-import { t } from "src/translations/helper";
+import { findmenuID } from "../util/util";
+import { setBottomValue } from "../util/statusBarConstants";
+import { t } from "../translations/helper";
 
 export class ChooseFromIconList extends FuzzySuggestModal<string> {
   plugin: cMenuToolbarPlugin;

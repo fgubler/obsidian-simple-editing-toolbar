@@ -913,21 +913,6 @@ button[class^=cMenuToolbarCommandsubItem]::after {
   position: relative;
 }
 
-.toolbar-pickr  .pcr-last-color,
-.pickr  .pcr-button{
-  background-color: var(--pcr-color);
-}
-.toolbar-pickr .pcr-interaction :not(:is(input.pcr-save,.pcr-result)){
-  display:none;
-}
-.toolbar-pickr .pcr-swatches {
-  display:none;
-}
-.toolbar-pickr {
-  display:flex;
-}
-
-
 div[data-type="thino_view"] .memo-editor-wrapper:has(#cMenuToolbarModalBar)
 {
     padding-top:0;
