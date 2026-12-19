@@ -1,114 +1,93 @@
-### [中文](./README-zh_cn.md) | English
-# obsidian-editing-toolbar Plugin
+# Simple Editing Toolbar
 
-![](editing-toolbar-demo.gif)
+A small, **offline**, **English-only** editing toolbar for [Obsidian](https://obsidian.md): a Word-like bar with
+formatting buttons above (or next to) the editor, so that Markdown formatting does not require memorising hotkeys.
 
-Thanks to the [cmenu](https://github.com/chetachiezikeuzor/cMenu-Plugin) plugin, which gave me a lot of inspiration, but this plugin has not been maintained for more than a year, so I re-modified it and added a lot of interesting features, including the top toolbar, cursor following, etc., so editing toolbar was created.
+![Demo of the toolbar](editing-toolbar-demo.gif)
 
-**Obsidian Editing Toolbar** is a plugin that provides a toolbar similar to MS-Word，and adds a minimal and user friendly text editor modal for a smoother writing/editing experience . This plugin makes text editing and firing commands easier for those that don't wish to configure a multitude of hotkeys.No need to remember complex markdown commands, similar to a rich text editor as WYSIWYG.
-This plugin was specifically designed for note-takers that want to have a simple text editor to aid in marking up their notes. It solves the issue of having to memorize numerous hotkeys and/or use multiple key presses to get the desired markup. A simple toolbar to improve your writing experience in Obsidian！
+This is a reduced fork of [Editing Toolbar](https://github.com/PKM-er/obsidian-editing-toolbar) by Cuman, frozen at
+its release **2.4.16** (which in turn is based on [cMenu](https://github.com/chetachiezikeuzor/cMenu-Plugin)).
+Everything that was added upstream after 2.4.16 is intentionally not part of this plugin.
 
-> It is recommended to work with [Enhanced Editing Plugin](https://github.com/obsidian-canzi/Enhanced-editing), which can add more useful editing commands.
+## What is different from upstream
 
+- **No network access.** The plugin contains no code that contacts any server, loads remote resources or opens
+  links. It needs no internet connection.
+- **English only.** The translation layer and all other languages were removed.
+- **Minimal dependencies.** One runtime dependency ([SortableJS](https://github.com/SortableJS/Sortable), used for
+  drag and drop in the settings) and three build-time dependencies (`typescript`, `rollup`, the `obsidian` type
+  definitions; plus the type definitions for SortableJS). Versions are pinned and locked.
+- **Readable build.** `main.js` is bundled but not minified, so it can be audited.
+- **Own plugin id** (`simple-editing-toolbar`), so Obsidian never offers the upstream plugin as an "update".
+- **Current Obsidian API**, strict TypeScript, and custom SVG icons are sanitised before they are displayed.
+- The colour picker library was replaced by Obsidian's native colour picker.
 
-## TOC
+## Features
 
-- [obsidian-editing-toolbar Plugin](#obsidian-editing-toolbar-plugin)
-  - [TOC](#toc)
-  - [how-to-install](#how-to-install)
-  - [Video Introduction](#video-introduction)
-  - [Key Features](#key-features)
-    - [Work with other plugins](#work-with-other-plugins)
-    - [Full Vault showcase](#full-vault-showcase)
-    - [support](#support)
+- Toolbar position: **top** of the editor, **fixed** (floating at the bottom) or **following** the text selection.
+- Three looks: default, tiny, glass. Optional auto-hide for the top toolbar.
+- Any Obsidian command can be added to the toolbar; commands can be renamed, reordered by drag and drop, grouped
+  in submenus, separated by dividers and given another icon (built-in icons or your own SVG).
+- Font colour and background colour palettes with five custom colours each, and "format brushes" that apply a
+  colour (or clear the formatting) on every new selection until switched off with the middle or right mouse button.
+- A status bar button to show/hide the toolbar, add a command, refresh the toolbar and adjust its position.
+- When the toolbar is wider than the editor, the remaining buttons move to a second row behind a "more" button.
 
-## how-to-install
+### Built-in commands
 
-Please Refer: [How to install Obsidian Plugins](https://forum.obsidian.md/t/plugins-mini-faq/7737)
+| Command | What it does |
+| --- | --- |
+| Header 1–6, Remove header level | Sets or removes the heading level of the current line |
+| Toggle underline / superscript / subscript | Wraps the selection in `<u>`, `<sup>`, `<sub>` |
+| Toggle left / right / center / justify | Wraps the selection in `<p align="...">` or `<center>` |
+| Toggle codeblock, Toggle hrline | Inserts a fenced code block or a `---` divider |
+| Change font color, Change background color | Wraps the selection in `<font color>` / `<span style="background:...">` |
+| Format Eraser | Removes Markdown/HTML formatting from the selection |
+| indent / unindent list, undo, redo, copy, cut, paste | Editor actions as toolbar buttons |
+| Fullscreen focus mode (`Ctrl/Cmd+Shift+F11`) | Shows the editor area in fullscreen |
+| Workplace fullscreen (`Ctrl/Cmd+F11`) | Hides both sidebars and the ribbon |
 
-## Video Introduction
+Obsidian's own editor commands (bold, italics, lists, links, tables, ...) are also offered as toolbar-friendly
+variants that return the focus to the editor.
 
-[About Cmenu toolbar](https://www.bilibili.com/video/BV1mY4y1T7g2/)
+## Privacy
 
-[Obsidian 插件：Editing Toolbar 必装的可视化编辑工具]( https://pkmer.cn/show/20230329145815 )
+- No telemetry, no update checks, no remote assets.
+- The clipboard is only read or written when you run the copy, cut or paste command.
+- Settings are stored only in the plugin's `data.json` inside your vault.
+- A few undocumented Obsidian internals are used because no public API exists for them: running and listing
+  commands, reading hotkeys for the button tooltips, opening the plugin's settings tab, and reading cursor
+  coordinates for the "following" toolbar. None of them leaves the application.
 
-## Key Features
-This differs from the cmenu plugin in the following points:
+## Installation
 
-1. add a new toolbar style tiny
+The plugin is not in the community plugin list. Install it manually:
 
-   ![](https://raw.githubusercontent.com/cumany/cumany/main//pic/202209071131715.png)
+1. Download `main.js`, `manifest.json` and `styles.css` from a release of this repository, or build them yourself.
+2. Copy the three files to `<your vault>/.obsidian/plugins/simple-editing-toolbar/`.
+3. Enable **Simple Editing Toolbar** under *Settings → Community plugins*.
 
-2. add toolbar position options, top, following
+Do not enable this plugin and the original Editing Toolbar at the same time; they use the same element names.
 
-   ![](https://raw.githubusercontent.com/cumany/cumany/main//pic/202209071133753.png)
-   ![](https://raw.githubusercontent.com/cumany/cumany/main//pic/202209071751006.gif)
-3. support multi-window, multi-tab adapted to obsidian 0.14+
-4. add some built-in commands
-   1. change-font-color
-   2. change-background-color
-   3. indent-list
-   4. undent-list
-   5. editor-undo
-   6. editor-redo
-   7. hrline  
-      will insert a `---` split line
-   8. justify Both ends aligned
-      Inserts an html code to align the text at both ends `<p align="justify">..... </p>`
-   9. left  
-      Insert an html code to align the text left `<p align="left">..... </p>`
-   10. right  
-       Insert an html code to align the text right `<p align="right">..... </p>`
-   11. center  
-       Insert an html code to center the text `<center>..... </center>`
-   12. fullscreen-focus
-       Default binding shortcut key `Ctrl+shift+F11`
-       Will make the notes page display full screen, let you focus more on the writing itself. To exit full screen press ESC or execute the full screen command again
-   13. workplace-fullscreen-focus
-       Default binding shortcut key `Ctrl+F11`
-       Unlike fullscreen-focus mode, this one just hides the left and right sidebar panels, it's only workspace full screen
-   14. head 1-6 level heading settings
-       Default binding shortcut key `Ctrl+1,ctrl+2,...Ctrl+6`
-       ![](https://raw.githubusercontent.com/cumany/cumany/main//pic/202209071707695.png)
-   15. support custom command icons
-       ![](https://raw.githubusercontent.com/cumany/cumany/main//pic/202209071717111.gif)
-   16. Support modify command name
-       ![](https://raw.githubusercontent.com/cumany/cumany/main//pic/202209071720159.gif)
-   17. Support for adding submenus
-       ![](https://raw.githubusercontent.com/cumany/cumany/main//pic/202209071722207.gif)
-   18. Support menu dragging and sorting
-   19. Add formatting brush function Built-in two kinds of formatting brush for font color and background color (middle mouse button or right click can cancel the formatting brush status)
-       ![](https://raw.githubusercontent.com/cumany/cumany/main//pic/202209071731151.gif)
-   20. Adaptive shrinkage of toolbar icon width
-       ![](https://raw.githubusercontent.com/cumany/cumany/main/pic/202209072157728.gif)
+To take over the settings of the original plugin, copy its `data.json` into the new plugin folder. Command ids are
+migrated automatically.
 
+## Building
 
+Requires Node.js 22 or newer.
 
-### Work with other plugins
+```sh
+npm ci --ignore-scripts
+npm run build
+```
 
-1. [emjoi toolbar ](obsidian://show-plugin?id=obsidian-emoji-toolbar) Quickly Insert a  emoji 
-   ![](https://raw.githubusercontent.com/cumany/cumany/main/pic/202209092001600.gif)
+`npm run build` compiles the TypeScript sources with `tsc` and bundles them with rollup into `main.js`.
 
+## Credits and licence
 
-2.  [Obsidian-Table-Generator](https://github.com/Quorafind/Obsidian-Table-Generator/)  & [ob-table-enhance](https://github.com/Stardusten/ob-table-enhancer) Quickly Insert a table and edit 
-   ![](https://raw.githubusercontent.com/cumany/cumany/main/pic/202209092008571.gif)
+Licensed under the Mozilla Public License 2.0, see [LICENSE](LICENSE). (Upstream's `package.json` mentions MIT, but
+the licence file shipped with the code is MPL 2.0, so that is what this fork follows.)
 
-> The above plugins are available from the example vault , all of which have been optimized and have some bugs fixed
-☟☟☟
-
-
-### Full Vault showcase
-
-This is the Obsidian example vault is amazing, there are a lot of dazzling features and showcase, I believe you will wonder a bit, is this Obsidian?
-[Blue-topaz-examples](https://github.com/cumany/Blue-topaz-examples)
-
-### support
-Thank you very much for your support!
-
-<div align="center">
-<img src="https://raw.githubusercontent.com/cumany/cumany/main/pic/202209192228895.png" width="400px">
-</div>
-
-
-<div align="center"><a href="https://www.buymeacoffee.com/Cuman"><img src="https://img.buymeacoffee.com/button-api/?text=Buy me a coffee &emoji=&slug=Cuman&button_colour=BD5FFF&font_colour=ffffff&font_family=Poppins&outline_colour=000000&coffee_colour=FFDD00" /></a>
-</div>
+Credits to Cuman (Editing Toolbar), Chetachi Ezikeuzor (cMenu) and the
+[Enhanced Editing](https://github.com/obsidian-canzi/Enhanced-editing) plugin, from which some formatting commands
+originate.

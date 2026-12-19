@@ -4,7 +4,7 @@
   "private": true,
   "description": "A simple, offline, English-only editing toolbar for Obsidian.",
   "type": "module",
-  "license": "MIT",
+  "license": "MPL-2.0",
   "scripts": {
     "typecheck": "tsc --noEmit",
     "build": "node -e \"require('fs').rmSync('.build',{recursive:true,force:true})\" && tsc && rollup --config rollup.config.mjs"
