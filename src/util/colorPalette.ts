@@ -38,8 +38,8 @@ export function backgroundColorRows(customColors: string[]): PaletteRow[] {
     { cls: "top", colors: ["rgba(140, 140, 140, 0.12)", "rgba(92, 92, 92, 0.2)", "rgba(163, 67, 31, 0.2)", "rgba(240, 107, 5, 0.2)", "rgba(240, 200, 0, 0.2)"] },
     { cls: "bottom", colors: ["rgba(3, 135, 102, 0.2)", "rgba(3, 135, 102, 0.2)", "rgba(5, 117, 197, 0.2)", "rgba(74, 82, 199, 0.2)", "rgba(136, 49, 204, 0.2)"] },
     { header: "Highlighter Colors" },
-    { cls: "top", colors: ["rgb(255, 248, 143)", "rgb(211, 248, 182)", "rgb(175, 250, 209)", "rgb(177, 255, 255)", "rgb(253, 191, 255)"] },
-    { cls: "bottom", colors: ["rgb(210, 203, 255)", "rgb(64, 169, 255)", "rgb(255, 77, 79)", "rgb(212, 177, 6)", "rgb(146, 84, 222)"] },
+    { cls: "top", colors: ["#fff88f", "#d3f8b6", "#affad1", "#b1ffff", "#fdbfff"] },
+    { cls: "bottom", colors: ["#d2cbff", "#40a9ff", "#ff4d4f", "#d4b106", "#9254de"] },
     { header: "Custom Colors" },
     { cls: "bottom", colors: customColors },
   ];

@@ -1,4 +1,4 @@
-import { App, ButtonComponent, Editor, Hotkey, MarkdownView, Notice, Platform } from "obsidian";
+import { App, ButtonComponent, Editor, Hotkey, MarkdownView, Notice, Platform, TooltipOptions } from "obsidian";
 import type cMenuToolbarPlugin from "../plugin/main";
 import { setBottomValue } from "../util/statusBarConstants";
 import {
@@ -384,18 +384,14 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
     return cMenuToolbar;
   };
 
-  const showTooltipOnTop = (button: ButtonComponent) => {
-    if (!isTop) button.buttonEl.setAttribute("aria-label-position", "top");
-  };
+  /** Buttons of the first row of a floating toolbar show their tooltip above the button. */
+  const tooltipOptions = (index: number): TooltipOptions | undefined =>
+    !isTop && index < settings.cMenuNumRows ? { placement: "top" } : undefined;
 
   const addSubmenuButton = (item: ToolbarCommand, index: number) => {
     const button = new ButtonComponent(nextContainer());
     button.setClass("cMenuToolbarCommandsubItem" + index);
-    if (index >= settings.cMenuNumRows) {
-      button.setClass("cMenuToolbarSecond");
-    } else {
-      showTooltipOnTop(button);
-    }
+    if (index >= settings.cMenuNumRows) button.setClass("cMenuToolbarSecond");
     renderIcon(button.buttonEl, item.icon);
     btnwidth += BUTTON_WIDTH + 2;
 
@@ -404,10 +400,9 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
     const submenu = createDiv("subitem");
     for (const subitem of subCommands) {
       const subButton = new ButtonComponent(submenu)
-        .setTooltip(getTooltip(app, subitem))
+        .setTooltip(getTooltip(app, subitem), tooltipOptions(index))
         .setClass("menu-item")
         .onClick(() => runCommand(subitem.id));
-      if (index < settings.cMenuNumRows) showTooltipOnTop(subButton);
       if (subitem.id == DIVIDER_ID) subButton.setClass("cMenuToolbar-Divider-Line");
       renderIcon(subButton.buttonEl, subitem.icon);
     }
@@ -452,7 +447,9 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
     new ButtonComponent(wrapper)
       .setIcon("paintbrush")
       .setTooltip("Format Brush")
-      .onClick(() => {
+      .onClick((event) => {
+        // Do not let the click reach the colour button, which would apply the colour as well.
+        event.stopPropagation();
         quiteFormatbrushes(plugin);
         if (isFontColor) plugin.EN_FontColor_Format_Brush = true;
         else plugin.EN_BG_Format_Brush = true;
@@ -464,18 +461,17 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
     new ButtonComponent(wrapper)
       .setIcon("palette")
       .setTooltip(isFontColor ? "Custom font colours" : "Custom background colours")
-      .onClick(() => openColorSettings(app, plugin, isFontColor ? "custom_font" : "custom_bg"));
+      .onClick((event) => {
+        event.stopPropagation();
+        openColorSettings(app, plugin, isFontColor ? "custom_font" : "custom_bg");
+      });
   };
 
   const addCommandButton = (item: ToolbarCommand, index: number) => {
     const button = new ButtonComponent(nextContainer());
-    button.setTooltip(getTooltip(app, item)).onClick(() => runCommand(item.id));
+    button.setTooltip(getTooltip(app, item), tooltipOptions(index)).onClick(() => runCommand(item.id));
     button.setClass("cMenuToolbarCommandItem");
-    if (index >= settings.cMenuNumRows) {
-      button.setClass("cMenuToolbarSecond");
-    } else {
-      showTooltipOnTop(button);
-    }
+    if (index >= settings.cMenuNumRows) button.setClass("cMenuToolbarSecond");
     if (item.id == DIVIDER_ID) button.setClass("cMenuToolbar-Divider-Line");
     renderIcon(button.buttonEl, item.icon);
     btnwidth += BUTTON_WIDTH;

@@ -24,7 +24,8 @@ export function fullscreenMode(app: App) {
   if (!view) return;
 
   const doc = view.containerEl.ownerDocument;
-  const root = doc.body.querySelector<HTMLElement>(".mod-vertical.mod-root .workspace-tab-container");
+  // The tab area that contains the view (works in the main window and in pop-out windows).
+  const root = view.containerEl.closest<HTMLElement>(".workspace-tab-container");
   if (!root) return;
 
   if (doc.fullscreenElement === root) {

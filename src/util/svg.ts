@@ -17,7 +17,8 @@ const ALLOWED_ATTRIBUTES = new Set([
 ]);
 
 const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i;
-const SAFE_NAME = /^[\w-]+$/;
+/** The only ids the plugin needs: the parts of the two colour icons that are recoloured. */
+const ALLOWED_IDS = new Set(["change-font-color-icon", "change-background-color-icon"]);
 const MAX_NODES = 500;
 
 /** True if the icon value is inline SVG markup rather than the id of a registered icon. */
@@ -42,10 +43,11 @@ function sanitizeStyle(style: string): string {
 
 function isSafeAttributeValue(name: string, value: string): boolean {
   if (value.length > 20000) return false;
-  if (name === "id") return SAFE_NAME.test(value);
+  if (name === "id") return ALLOWED_IDS.has(value);
   if (name === "class") return /^[\w\s-]*$/.test(value);
-  // No url(...) references, no scripts, no markup.
-  return !/url\s*\(|javascript:|[<>]/i.test(value);
+  if (name === "fill" || name === "stroke") return SAFE_COLOR.test(value);
+  // No url(...) references, no CSS/character escapes, no scripts, no markup.
+  return !/url\s*\(|javascript:|[<>\\&]/i.test(value);
 }
 
 /**

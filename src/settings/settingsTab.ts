@@ -51,9 +51,9 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     new Setting(containerEl)
-      .setName("Editing Toolbar append method")
+      .setName("Toolbar append method")
       .setDesc(
-        "Choose where Editing Toolbar will append upon regeneration. To see the change, hit the refresh button below, or in the status bar menu."
+        "Choose where the toolbar will append upon regeneration. To see the change, hit the refresh button below, or in the status bar menu."
       )
       .addDropdown((dropdown) => {
         let methods: Record<string, string> = {};
@@ -67,10 +67,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           });
       });
     new Setting(containerEl)
-      .setName("Editing Toolbar aesthetic"
+      .setName("Toolbar aesthetic"
       )
       .setDesc(
-        "Choose between a glass morphism ,tiny and default style for Editing Toolbar. To see the change, hit the refresh button below, or in the status bar menu."
+        "Choose between a glass, tiny and default style for the toolbar. To see the change, hit the refresh button below, or in the status bar menu."
       )
       .addDropdown((dropdown) => {
         let aesthetics: Record<string, string> = {};
@@ -87,9 +87,9 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           });
       });
     new Setting(containerEl)
-      .setName("Editing Toolbar position"
+      .setName("Toolbar position"
       )
-      .setDesc("Choose between fixed position , cursor following  or Top mode ."
+      .setDesc("Choose between a fixed position, following the cursor, or the top of the editor."
       )
       .addDropdown((dropdown) => {
         let posotions: Record<string, string> = {};
@@ -105,7 +105,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       });
     if (this.plugin.settings.positionStyle == "top") {
       new Setting(containerEl)
-        .setName("Editing Toolbar Auto-hide"
+        .setName("Toolbar auto-hide"
         )
         .setDesc(
           "The toolbar is displayed when the mouse moves over it, otherwise it is automatically hidden"
@@ -119,10 +119,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     }
     if (this.plugin.settings.positionStyle == "fixed") {
       new Setting(containerEl)
-        .setName("Editing Toolbar columns"
+        .setName("Toolbar columns"
         )
         .setDesc(
-          "Choose the number of columns per row to display on Editing Toolbar. To see the change, hit the refresh button below, or in the status bar menu."
+          "Choose the number of columns per row to display on the toolbar. To see the change, hit the refresh button below, or in the status bar menu."
         )
         .addSlider((slider) => {
           slider
@@ -144,10 +144,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
 
 
     new Setting(containerEl)
-      .setName("Mobile enabled or not"
+      .setName("Enable on small mobile screens"
       )
       .setDesc(
-        "Whether to enable on mobile devices with device width less than 768px, the default is disable."
+        "Show the toolbar on mobile devices with a screen width of 768px or less. Off by default."
       )
       .addToggle(toggle => toggle.setValue(this.plugin.settings?.isLoadOnMobile??false)
         .onChange((value) => {
@@ -156,10 +156,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           this.plugin.scheduleRefresh(100);
         }));
     new Setting(containerEl)
-      .setName("Editing Toolbar refresh"
+      .setName("Toolbar refresh"
       )
       .setDesc(
-        "Editing Toolbar will only refresh automatically after you have either added or deleted a command from it. To see UI changes to cMenuToolbar (above settings changes) use the refresh button. If you forget to refresh in settings, no worries. There is also a refresh button in the cMenuToolbar status bar menu."
+        "The toolbar will only refresh automatically after you have either added or deleted a command from it. To see the effect of the settings above use the refresh button. If you forget to refresh in settings, no worries. There is also a refresh button in the status bar menu."
       )
       .addButton((reloadButton) => {
         reloadButton
@@ -227,10 +227,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       .then((setting) => addColorPickers(setting, "custom_fc"));
 
     new Setting(containerEl)
-      .setName("Editing Toolbar commands"
+      .setName("Toolbar commands"
       )
       .setDesc(
-        "Add a command onto Editing Toolbar from Obsidian's commands library. To reorder the commands, drag and drop the command items. To delete them, use the delete buttom to the right of the command item. Editing Toolbar will not automaticaly refresh after reordering commands. Use the refresh button above."
+        "Add a command onto the toolbar from Obsidian's commands library. To reorder the commands, drag and drop the command items. To delete them, use the delete button to the right of the command item. The toolbar will not automatically refresh after reordering commands. Use the refresh button above."
       )
       .addButton((addButton) => {
         addButton
@@ -347,6 +347,9 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           forceFallback: true,
           fallbackClass: "sortable-fallback",
           easing: "cubic-bezier(1, 0, 0, 1)",
+          onStart: (evt) => {
+            dragele = evt.item.className;
+          },
           onSort: onSort(cMenuToolbarCommandsContainer_sub),
         });
 
@@ -471,6 +474,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
 
   }
   hide(): void {
+    super.hide();
     this.plugin.scheduleRefresh(100);
   }
 }

@@ -6,8 +6,8 @@ import { setBottomValue } from "../util/statusBarConstants";
 import type { ToolbarCommand } from "../settings/settingsData";
 
 /**
- * Writes one property of a toolbar entry. The entry is looked up by id in the stored configuration;
- * if it is not part of the toolbar yet, it is added (to the top level).
+ * Writes one property of a toolbar entry and adds the entry to the top level of the toolbar if it
+ * is not part of it yet.
  */
 function updateToolbarCommand(
   plugin: cMenuToolbarPlugin,
@@ -17,11 +17,11 @@ function updateToolbarCommand(
   value: string
 ): void {
   const menuCommands = plugin.settings.menuCommands;
-  const { index, subindex } = findmenuID(menuCommands, command, issub);
+  // Usually `command` is the stored object itself. Ids are not unique (dividers, a command in two
+  // submenus), so the lookup by id is only used to decide whether a new command has to be added.
   command[property] = value;
-  const stored = issub ? menuCommands[index]?.SubmenuCommands?.[subindex] : menuCommands[index];
-  if (stored) stored[property] = value;
-  else if (!issub) menuCommands.push(command);
+  const { index } = findmenuID(menuCommands, command, issub);
+  if (index < 0 && !issub) menuCommands.push(command);
 }
 
 export class ChooseFromIconList extends FuzzySuggestModal<string> {

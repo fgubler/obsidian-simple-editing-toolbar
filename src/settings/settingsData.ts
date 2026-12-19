@@ -11,7 +11,7 @@ export const DIVIDER_ID = "cMenuToolbar-Divider-Line";
 export const FONT_COLOR_COMMAND_ID = COMMAND_PREFIX + "change-font-color";
 export const BACKGROUND_COLOR_COMMAND_ID = COMMAND_PREFIX + "change-background-color";
 
-/** An entry of the toolbar: a command, a divider or a submenu. Only these fields are stored. */
+/** An entry of the toolbar: a command, a divider or a submenu. New entries only get these fields. */
 export interface ToolbarCommand {
   id: string;
   name: string;

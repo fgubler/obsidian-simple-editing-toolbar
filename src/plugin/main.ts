@@ -419,13 +419,13 @@ export default class cMenuToolbarPlugin extends Plugin {
       menu.addItem((item) =>
         item
           .setTitle("Add command")
-          .setIcon("cMenuToolbarAdd")
+          .setIcon("lucide-plus")
           .onClick(() => new CommandPicker(this).open())
       );
       menu.addItem((item) =>
         item
           .setTitle("Refresh toolbar")
-          .setIcon("cMenuToolbarReload")
+          .setIcon("lucide-refresh-cw")
           .onClick(() => this.scheduleRefresh())
       );
       menu.addItem((item) =>

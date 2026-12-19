@@ -13,9 +13,14 @@ export function GenNonDuplicateID(randomLength: number): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(3, 3 + randomLength);
 }
 
-/** The editor the user is currently working in, if any. */
+/**
+ * The editor the user is currently working in, if any. Third-party views (Thino) may not announce
+ * themselves as `activeEditor` but still expose an `editor` property on the view.
+ */
 export function getActiveEditor(app: App): Editor | null {
-  return app.workspace.activeEditor?.editor ?? null;
+  const editor = app.workspace.activeEditor?.editor;
+  if (editor) return editor;
+  return (getToolbarView(app) as (ItemView & { editor?: Editor }) | null)?.editor ?? null;
 }
 
 /** Container element of the active view (whatever its type). */
