@@ -7,8 +7,7 @@
   "license": "MIT",
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "build": "tsc && rollup --config rollup.config.mjs",
-    "dev": "tsc && rollup --config rollup.config.mjs --watch"
+    "build": "node -e \"require('fs').rmSync('.build',{recursive:true,force:true})\" && tsc && rollup --config rollup.config.mjs"
   },
   "dependencies": {
     "sortablejs": "1.15.7"

@@ -1,39 +1,62 @@
-import type { Command } from "obsidian";
 export const APPEND_METHODS = ["body", "workspace"];
 export const AESTHETIC_STYLES = ["glass", "default", "tiny"];
 export const POSITION_STYLES = ["fixed", "following", "top"];
 
+/** Prefix of the ids of this plugin's own commands. */
+export const COMMAND_PREFIX = "simple-editing-toolbar:";
+/** Command id prefix of the plugin this one is based on (found in copied settings files). */
+const LEGACY_COMMAND_PREFIX = "editing-toolbar:";
 
+export const DIVIDER_ID = "cMenuToolbar-Divider-Line";
+export const FONT_COLOR_COMMAND_ID = COMMAND_PREFIX + "change-font-color";
+export const BACKGROUND_COLOR_COMMAND_ID = COMMAND_PREFIX + "change-background-color";
 
-declare module 'obsidian' {
-  export interface Command {
-    SubmenuCommands?: Command[];
-  }
+/** An entry of the toolbar: a command, a divider or a submenu. Only these fields are stored. */
+export interface ToolbarCommand {
+  id: string;
+  name: string;
+  /** Id of a registered icon or inline SVG markup (sanitised before it is rendered). */
+  icon?: string;
+  SubmenuCommands?: ToolbarCommand[];
 }
-export interface cMenuToolbarSettings {
+
+export const CUSTOM_COLOR_SLOTS = [1, 2, 3, 4, 5] as const;
+export type CustomColorSlot = typeof CUSTOM_COLOR_SLOTS[number];
+export type CustomBackgroundKey = `custom_bg${CustomColorSlot}`;
+export type CustomFontColorKey = `custom_fc${CustomColorSlot}`;
+
+export interface cMenuToolbarSettings extends Record<CustomBackgroundKey | CustomFontColorKey, string> {
   cMenuWidth: number;
   cMenuFontColor: string;
   cMenuBackgroundColor: string;
   aestheticStyle: string;
   positionStyle: string;
-  menuCommands: Command[];
+  menuCommands: ToolbarCommand[];
   appendMethod: string;
-  shouldShowMenuOnSelect: boolean;
   cMenuVisibility: boolean;
   cMenuBottomValue: number;
   cMenuNumRows: number;
-  autohide:boolean;
-  custom_bg1:string;
-  custom_bg2:string;
-  custom_bg3:string;
-  custom_bg4:string;
-  custom_bg5:string;
-  custom_fc1:string;
-  custom_fc2:string;
-  custom_fc3:string;
-  custom_fc4:string;
-  custom_fc5:string;
-  isLoadOnMobile:boolean;
+  autohide: boolean;
+  isLoadOnMobile: boolean;
+}
+
+function migrateCommandIds(commands: ToolbarCommand[]): void {
+  for (const command of commands) {
+    if (typeof command.id === "string" && command.id.startsWith(LEGACY_COMMAND_PREFIX)) {
+      command.id = COMMAND_PREFIX + command.id.slice(LEGACY_COMMAND_PREFIX.length);
+    }
+    if (Array.isArray(command.SubmenuCommands)) migrateCommandIds(command.SubmenuCommands);
+  }
+}
+
+/** Merges stored data over a fresh copy of the defaults. */
+export function buildSettings(stored: unknown): cMenuToolbarSettings {
+  const settings: cMenuToolbarSettings = Object.assign(structuredClone(DEFAULT_SETTINGS), stored ?? {});
+  if (!Array.isArray(settings.menuCommands)) {
+    settings.menuCommands = structuredClone(DEFAULT_SETTINGS.menuCommands);
+  }
+  migrateCommandIds(settings.menuCommands);
+  return settings;
 }
 
 export const DEFAULT_SETTINGS: cMenuToolbarSettings = {
@@ -319,7 +342,6 @@ export const DEFAULT_SETTINGS: cMenuToolbarSettings = {
       }
     ],
     "appendMethod": "workspace",
-    "shouldShowMenuOnSelect": false,
     "cMenuVisibility": true,
     "cMenuBottomValue": 4.25,
     "cMenuNumRows": 12,

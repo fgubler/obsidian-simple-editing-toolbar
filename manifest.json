@@ -2,7 +2,7 @@
   "id": "simple-editing-toolbar",
   "name": "Simple Editing Toolbar",
   "version": "1.0.0",
-  "minAppVersion": "1.7.2",
+  "minAppVersion": "1.8.7",
   "description": "A simple, offline, English-only editing toolbar with customisable commands.",
   "author": "fgubler (based on Editing Toolbar 2.4.16 by Cuman)",
   "isDesktopOnly": false

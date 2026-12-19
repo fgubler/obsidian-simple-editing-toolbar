@@ -186,87 +186,6 @@ cMenuToolbar ICONS
 }
 
 /*----------------------------------------------------------------
-cMenuToolbar STATUS BAR MENU
-----------------------------------------------------------------*/
-
-.cMenuToolbar-statusbar-menu {
-  text-align: center;
-  width: 200px;
-}
-
-
-.cMenuToolbar-statusbar-menu .menu-item {
-  display: flex;
-  align-items: center;
-  flex-direction: row;
-}
-
-.cMenuToolbar-statusbar-menu .menu-item.settings-item {
-  font-size: 12px;
-  text-align: center;
-  line-height: 1;
-  border-radius: var(--radius-m);
-  height: auto;
-  padding: 8px 5px 0px 5px;
-  margin: 0 auto;
-  width: fit-content;
-  color: var(--text-faint);
-}
-
-.cMenuToolbar-statusbar-menu .menu-item.settings-item .menu-item-title {
-  text-align: center;
-}
-
-.cMenuToolbar-statusbar-menu .menu-item:hover,
-.cMenuToolbar-statusbar-menu .menu-item .selected:hover,
-.cMenuToolbar-statusbar-menu .menu-item.selected:not(.is-disabled):not(.is-label) {
-  background-color: transparent;
-}
-
-.cMenuToolbar-statusbar-menu .menu-item-title {
-  margin-right: 10px;
-}
-
-.cMenuToolbar-statusbar-menu .slider {
-  width: 100%;
-}
-
-.cMenuToolbar-statusbar-menu .menu-item.buttonitem {
-  padding-top: 10px;
-  padding-bottom: 4px;
-  height: fit-content;
-}
-
-.cMenuToolbar-statusbar-menu .menu-item.buttonitem button.cMenuToolbarSettingsButton {
-  margin: 0;
-}
-
-.cMenuToolbar-statusbar-menu .menu-item-icon svg path {
-  fill: var(--text-muted);
-}
-
-.cMenuToolbar-statusbar-menu .menu-item-icon svg {
-  stroke: var(--text-muted);
-}
-
-.cMenuToolbar-statusbar-menu>.menu-item:is([data-section="ButtonAdd"]) {
-  display: inline-flex;
-  padding: 0px 0px 5px 5px;
-  align-items: center;
-}
-
-.cMenuToolbar-statusbar-menu>.menu-item {
-  display: inline-flex;
-  padding: 0px 0px 5px 5px;
-  align-items: center;
-}
-
-.cMenuToolbar-statusbar-menu>.menu-item:is([data-section="ButtonAdd"]) .menu-item-icon {
-  text-align: center;
-}
-
-
-/*----------------------------------------------------------------
 cMenuToolbar STATUS BAR BUTTONS
 ----------------------------------------------------------------*/
 
@@ -282,19 +201,6 @@ cMenuToolbar STATUS BAR BUTTONS
   width: 1.3em;
   height: 1.3em;
 }
-
-/*----------------------------------------------------------------
-cMenuToolbar SUPPORT
----------------------------------------------`-------------------*/
-
-.cDonationSection {
-  width: 60%;
-  height: 50vh;
-  margin: 0 auto;
-  text-align: center;
-  color: var(--text-normal);
-}
-
 
 #cMenuToolbarModalBar {
   align-items: center;
@@ -628,10 +534,6 @@ button[class^=cMenuToolbarCommandsubItem]::after {
   display: flex;
 }
 
-.cmdr-page-header {
-  min-width: 1em;
-  ;
-}
 
 
 .x-color-picker-wrapper {

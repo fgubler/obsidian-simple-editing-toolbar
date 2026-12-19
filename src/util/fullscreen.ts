@@ -1,151 +1,56 @@
-import { App, MarkdownView, requireApiVersion } from "obsidian";
-let activeDocument: Document;
+import { App, MarkdownView } from "obsidian";
+
+/** "Workspace fullscreen": hides both sidebars and the ribbon, or brings them back. */
 export function workplacefullscreenMode(app: App) {
-    requireApiVersion("0.15.0") ? activeDocument = activeWindow.document : activeDocument = window.document;
-    let currentleaf = activeDocument;
+  const { leftSplit, rightSplit, leftRibbon } = app.workspace;
+  const body = activeDocument.body;
 
-
-    if (app.workspace.leftSplit.collapsed && app.workspace.rightSplit.collapsed) {
-        //@ts-ignore
-        app.commands.executeCommandById("app:toggle-right-sidebar");
-        //@ts-ignore
-        app.commands.executeCommandById("app:toggle-left-sidebar");
-        app.workspace.leftRibbon.show()
-
-        if (currentleaf.body.classList.contains('auto-hide-header')) {
-
-            currentleaf.body.classList.remove('auto-hide-header');
-        }
-    }
-    else {
-
-        if (!currentleaf.body.classList.contains('auto-hide-header')) {
-
-
-            currentleaf.body.classList.add('auto-hide-header');
-        }
-        app.workspace.leftRibbon.hide()
-        if (!app.workspace.leftSplit.collapsed) {
-            //@ts-ignore
-            app.commands.executeCommandById("app:toggle-left-sidebar");
-
-        }
-        if (!app.workspace.rightSplit.collapsed) {
-            //@ts-ignore
-            app.commands.executeCommandById("app:toggle-right-sidebar");
-        }
-    }
-
-
+  if (leftSplit.collapsed && rightSplit.collapsed) {
+    rightSplit.expand();
+    leftSplit.expand();
+    leftRibbon.show?.();
+    body.classList.remove("auto-hide-header");
+  } else {
+    body.classList.add("auto-hide-header");
+    leftRibbon.hide?.();
+    if (!leftSplit.collapsed) leftSplit.collapse();
+    if (!rightSplit.collapsed) rightSplit.collapse();
+  }
 }
 
-
-//full screen mode
+/** Shows the tab area of the active markdown view in browser fullscreen, or leaves fullscreen. */
 export function fullscreenMode(app: App) {
+  const view = app.workspace.getActiveViewOfType(MarkdownView);
+  if (!view) return;
 
+  const doc = view.containerEl.ownerDocument;
+  const root = doc.body.querySelector<HTMLElement>(".mod-vertical.mod-root .workspace-tab-container");
+  if (!root) return;
 
-    Object.defineProperty(exports, "__esModule", { value: true });
-    exports.toggleFull = exports.isFull = exports.exitFull = exports.beFull = void 0;
-    let DOC_EL = document.documentElement;
-    let headEl = DOC_EL.querySelector('head');
-    let styleEl = document.createElement('style');
-    let TYPE_REQUEST_FULL_SCREEN = 'requestFullscreen';
-    let TYPE_EXIT_FULL_SCREEN = 'exitFullscreen';
-    let TYPE_FULL_SCREEN_ELEMENT = 'fullscreenElement';
-    let TYPE_ON_FULL_SCREEN_CHANGE = 'onfullscreenchange';
-    if ("webkitRequestFullScreen" in DOC_EL) {
-        TYPE_REQUEST_FULL_SCREEN = 'webkitRequestFullScreen';
-        TYPE_EXIT_FULL_SCREEN = 'webkitExitFullscreen';
-        TYPE_FULL_SCREEN_ELEMENT = 'webkitFullscreenElement';
-        TYPE_ON_FULL_SCREEN_CHANGE = 'onwebkitfullscreenchange';
+  if (doc.fullscreenElement === root) {
+    void doc.exitFullscreen();
+    return;
+  }
+
+  // Menus, modals and notices are appended to <body>, which is not visible while another element
+  // is in fullscreen. Move them into the view for as long as fullscreen lasts.
+  const observer = new MutationObserver((records) => {
+    if (doc.fullscreenElement !== root) return;
+    for (const record of records) {
+      record.addedNodes.forEach((node) => view.containerEl.appendChild(node));
     }
-    else if ("msRequestFullscreen" in DOC_EL) {
-        TYPE_REQUEST_FULL_SCREEN = 'msRequestFullscreen';
-        TYPE_EXIT_FULL_SCREEN = 'msExitFullscreen';
-        TYPE_FULL_SCREEN_ELEMENT = 'msFullscreenElement';
-        TYPE_ON_FULL_SCREEN_CHANGE = 'MSFullscreenChange';
+  });
+  const onFullscreenChange = () => {
+    if (doc.fullscreenElement !== root) {
+      observer.disconnect();
+      root.removeEventListener("fullscreenchange", onFullscreenChange);
     }
-    else if ("mozRequestFullScreen" in DOC_EL) {
-        TYPE_REQUEST_FULL_SCREEN = 'mozRequestFullScreen';
-        TYPE_EXIT_FULL_SCREEN = 'mozCancelFullScreen';
-        TYPE_FULL_SCREEN_ELEMENT = 'mozFullScreenElement';
-        TYPE_ON_FULL_SCREEN_CHANGE = 'onmozfullscreenchange';
-    }
-    else if (!("requestFullscreen" in DOC_EL)) {
-        // throw "The Fullscreen API is not supported.";
-        console.log("The Fullscreen API is not supported.");
-    }
-    const leaf = app.workspace.getActiveViewOfType(MarkdownView)
-    if (!leaf)
-        return;
-    let el = leaf.containerEl;
-    let modroot = document.body?.querySelector(".mod-vertical.mod-root .workspace-tab-container") as HTMLElement
-    let fullscreenMutationObserver: MutationObserver;
-    fullscreenMutationObserver = new MutationObserver(function (mutationRecords) {
-        mutationRecords.forEach(function (mutationRecord) {
-            mutationRecord.addedNodes.forEach(function (node) {
-                if (isFull(modroot)) {
-                    try {
+  };
 
-                        document.body.removeChild(node);
-                        el.appendChild(node);
-                    } catch (error) {
-                        console.log(error.message)
-                    }
-
-                } else {
-                    return;
-                }
-            });
-        });
-
-    });
-    modroot.addEventListener("fullscreenchange", function () {
-        if (!isFull(modroot)) {
-            fullscreenMutationObserver.disconnect();
-        }
-    });
-    if (isFull(modroot)) {
-        fullscreenMutationObserver.disconnect();
-
-        exitFull()
-
-    } else {
-
-        beFull(modroot)
-        fullscreenMutationObserver.observe(document.body, { childList: true });
-
-    }
-
-    function getCurrentElement(el: HTMLElement) {
-        return el instanceof HTMLElement ? el : DOC_EL;
-    }
-    function beFull(el: HTMLElement) {
-
-        return getCurrentElement(el)[TYPE_REQUEST_FULL_SCREEN]();
-    }
-    exports.beFull = beFull;
-    function exitFull() {
-        if (DOC_EL.contains(styleEl)) {
-            headEl === null || headEl === void 0 ? void 0 : headEl.removeChild(styleEl);
-        }
-        return document[TYPE_EXIT_FULL_SCREEN]();
-    }
-    exports.exitFull = exitFull;
-    function isFull(el: any) {
-        return getCurrentElement(el) === document[TYPE_FULL_SCREEN_ELEMENT];
-    }
-    exports.isFull = isFull;
-    function toggleFull(el: any) {
-        if (isFull(el)) {
-            exitFull();
-            return false;
-        }
-        else {
-            beFull(el);
-            return true;
-        }
-    }
-    exports.toggleFull = toggleFull;
+  root.addEventListener("fullscreenchange", onFullscreenChange);
+  observer.observe(doc.body, { childList: true });
+  root.requestFullscreen().catch(() => {
+    observer.disconnect();
+    root.removeEventListener("fullscreenchange", onFullscreenChange);
+  });
 }
-

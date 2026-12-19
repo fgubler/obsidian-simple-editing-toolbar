@@ -1,0 +1,99 @@
+import { setIcon } from "obsidian";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** Purely graphical SVG elements. Anything else (script, image, use, foreignObject, style, a, ...) is dropped. */
+const ALLOWED_ELEMENTS = new Set([
+  "svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "title",
+]);
+
+/** Presentation and geometry attributes. No event handlers, no href, no external references. */
+const ALLOWED_ATTRIBUTES = new Set([
+  "viewBox", "width", "height", "version", "focusable", "class", "id",
+  "fill", "fill-rule", "fill-opacity", "clip-rule", "opacity",
+  "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit",
+  "stroke-dasharray", "stroke-dashoffset", "stroke-opacity",
+  "transform", "d", "points", "cx", "cy", "r", "rx", "ry", "x", "y", "x1", "y1", "x2", "y2",
+]);
+
+const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]+|rgba?\([\d\s.,%]+\))$/i;
+const SAFE_NAME = /^[\w-]+$/;
+const MAX_NODES = 500;
+
+/** True if the icon value is inline SVG markup rather than the id of a registered icon. */
+export function isSvgMarkup(icon: string | undefined): icon is string {
+  return !!icon && /<svg[\s>]/i.test(icon);
+}
+
+/** Only `fill` and `stroke` with plain colour values survive from a style attribute. */
+function sanitizeStyle(style: string): string {
+  return style
+    .split(";")
+    .map((declaration) => {
+      const separator = declaration.indexOf(":");
+      if (separator < 0) return "";
+      const property = declaration.slice(0, separator).trim().toLowerCase();
+      const value = declaration.slice(separator + 1).trim();
+      return (property === "fill" || property === "stroke") && SAFE_COLOR.test(value) ? `${property}:${value}` : "";
+    })
+    .filter(Boolean)
+    .join(";");
+}
+
+function isSafeAttributeValue(name: string, value: string): boolean {
+  if (value.length > 20000) return false;
+  if (name === "id") return SAFE_NAME.test(value);
+  if (name === "class") return /^[\w\s-]*$/.test(value);
+  // No url(...) references, no scripts, no markup.
+  return !/url\s*\(|javascript:|[<>]/i.test(value);
+}
+
+/**
+ * Converts user supplied SVG markup into a detached SVG element that only contains allow-listed
+ * elements and attributes. The markup is parsed in an inert document (nothing is executed or
+ * loaded) and then copied node by node.
+ */
+export function sanitizeSvg(markup: string): SVGSVGElement | null {
+  const source = new DOMParser().parseFromString(markup, "text/html").body.querySelector("svg");
+  if (!source) return null;
+
+  let budget = MAX_NODES;
+  const copy = (from: Element): SVGElement | null => {
+    if (!ALLOWED_ELEMENTS.has(from.localName.toLowerCase()) || budget-- <= 0) return null;
+    const to = document.createElementNS(SVG_NS, from.localName.toLowerCase());
+    for (const attribute of Array.from(from.attributes)) {
+      if (attribute.name === "style") {
+        const style = sanitizeStyle(attribute.value);
+        if (style) to.setAttribute("style", style);
+      } else if (ALLOWED_ATTRIBUTES.has(attribute.name) && isSafeAttributeValue(attribute.name, attribute.value)) {
+        to.setAttribute(attribute.name, attribute.value);
+      }
+    }
+    if (from.localName.toLowerCase() === "title") {
+      to.textContent = from.textContent;
+      return to;
+    }
+    for (const child of Array.from(from.children)) {
+      const childCopy = copy(child);
+      if (childCopy) to.appendChild(childCopy);
+    }
+    return to;
+  };
+
+  return copy(source) as SVGSVGElement | null;
+}
+
+/**
+ * Shows an icon in `el`, replacing its content. `icon` is either the id of a registered icon or
+ * inline SVG markup from the plugin settings, which is sanitised first.
+ */
+export function renderIcon(el: HTMLElement, icon: string | undefined): void {
+  el.empty();
+  if (!icon) return;
+  if (isSvgMarkup(icon)) {
+    const svg = sanitizeSvg(icon);
+    if (svg) el.appendChild(svg);
+  } else {
+    setIcon(el, icon);
+  }
+}

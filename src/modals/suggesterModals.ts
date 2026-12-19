@@ -1,15 +1,35 @@
 import type cMenuToolbarPlugin from "../plugin/main";
 import { appIcons } from "../icons/appIcons";
-import { Notice, Command, setIcon, FuzzyMatch, FuzzySuggestModal, Modal, SliderComponent, TextAreaComponent, TextComponent, debounce, App } from "obsidian";
+import { Command, FuzzyMatch, FuzzySuggestModal, Modal, Notice, SliderComponent, TextAreaComponent, TextComponent, debounce, setIcon } from "obsidian";
 import { findmenuID } from "../util/util";
 import { setBottomValue } from "../util/statusBarConstants";
+import type { ToolbarCommand } from "../settings/settingsData";
+
+/**
+ * Writes one property of a toolbar entry. The entry is looked up by id in the stored configuration;
+ * if it is not part of the toolbar yet, it is added (to the top level).
+ */
+function updateToolbarCommand(
+  plugin: cMenuToolbarPlugin,
+  command: ToolbarCommand,
+  issub: boolean,
+  property: "icon" | "name",
+  value: string
+): void {
+  const menuCommands = plugin.settings.menuCommands;
+  const { index, subindex } = findmenuID(menuCommands, command, issub);
+  command[property] = value;
+  const stored = issub ? menuCommands[index]?.SubmenuCommands?.[subindex] : menuCommands[index];
+  if (stored) stored[property] = value;
+  else if (!issub) menuCommands.push(command);
+}
 
 export class ChooseFromIconList extends FuzzySuggestModal<string> {
   plugin: cMenuToolbarPlugin;
-  command: Command;
+  command: ToolbarCommand;
   issub: boolean;
 
-  constructor(plugin: cMenuToolbarPlugin, command: Command, issub: boolean = false) {
+  constructor(plugin: cMenuToolbarPlugin, command: ToolbarCommand, issub: boolean = false) {
     super(plugin.app);
     this.plugin = plugin;
     this.command = command;
@@ -17,13 +37,11 @@ export class ChooseFromIconList extends FuzzySuggestModal<string> {
     this.setPlaceholder("Choose an icon");
   }
 
-  private capitalJoin(string: string): string {
-    const icon = string.split(" ");
-
-    return icon
-      .map((icon) => {
-        return icon[0].toUpperCase() + icon.substring(1);
-      })
+  private capitalJoin(text: string): string {
+    return text
+      .split(" ")
+      .filter(Boolean)
+      .map((word) => word[0].toUpperCase() + word.substring(1))
       .join(" ");
   }
 
@@ -34,9 +52,6 @@ export class ChooseFromIconList extends FuzzySuggestModal<string> {
   getItemText(item: string): string {
     return this.capitalJoin(
       item
-        .replace("feather-", "")
-        .replace("remix-", "")
-        .replace("bx-", "")
         .replace(/([A-Z])/g, " $1")
         .trim()
         .replace(/-/gi, " ")
@@ -52,42 +67,23 @@ export class ChooseFromIconList extends FuzzySuggestModal<string> {
 
   async onChooseItem(item: string): Promise<void> {
     if (item === "Custom") {
-      new CustomIcon(this.app, this.plugin, this.command, this.issub).open();
-    } else {
-      if (this.command.icon) // update if it exists, otherwise add
-      {
-        let menuID = findmenuID(this.plugin, this.command, this.issub)
-        // console.log(menuID);
-        this.issub ? this.plugin.settings.menuCommands[menuID['index']].SubmenuCommands[menuID['subindex']].icon = item : this.plugin.settings.menuCommands[menuID['index']].icon = item;
-      } else {
-        this.command.icon = item;
-        this.plugin.settings.menuCommands.push(this.command);
-      }
-
-      await this.plugin.saveSettings();
-      setTimeout(() => {
-        dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-      }, 100);
-      console.log(
-        `%cCommand '${this.command.name}' was added to cMenuToolbar`,
-        "color: Violet"
-      );
+      new CustomIcon(this.plugin, this.command, this.issub).open();
+      return;
     }
+    updateToolbarCommand(this.plugin, this.command, this.issub, "icon", item);
+    await this.plugin.saveSettings();
+    this.plugin.scheduleRefresh();
   }
 }
 
 export class CommandPicker extends FuzzySuggestModal<Command> {
-  command: Command;
-
   constructor(private plugin: cMenuToolbarPlugin) {
     super(plugin.app);
-    this.app;
     this.setPlaceholder("Choose a command");
   }
 
   getItems(): Command[] {
-    //@ts-ignore
-    return app.commands.listCommands();
+    return this.app.commands.listCommands();
   }
 
   getItemText(item: Command): string {
@@ -95,179 +91,109 @@ export class CommandPicker extends FuzzySuggestModal<Command> {
   }
 
   async onChooseItem(item: Command): Promise<void> {
-    let index = this.plugin.settings.menuCommands.findIndex((v) => v.id == item.id);
-    //  console.log(index)
-
-    if (index > -1) // already exists
-    {
-      new Notice("The command" + item.name + "already exists", 3000);
-      //  console.log(`%cCommand '${item.name}' already exists `, "color: Violet");
+    const menuCommands = this.plugin.settings.menuCommands;
+    if (menuCommands.some((command) => command.id == item.id)) {
+      new Notice(`The command "${item.name}" already exists`, 3000);
       return;
+    }
+    // Only id, name and icon are stored - not the whole command object.
+    const command: ToolbarCommand = { id: item.id, name: item.name, icon: item.icon };
+    if (command.icon) {
+      menuCommands.push(command);
+      await this.plugin.saveSettings();
+      this.plugin.scheduleRefresh();
     } else {
-      if (item.icon) {
-        this.plugin.settings.menuCommands.push(item);
-        await this.plugin.saveSettings();
-        setTimeout(() => {
-          dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-        }, 100);
-        console.log(
-          `%cCommand '${item.name}' was added to cMenuToolbar`,
-          "color: Violet"
-        );
-      } else {
-        new ChooseFromIconList(this.plugin, item, false).open();
-      }
+      new ChooseFromIconList(this.plugin, command, false).open();
     }
   }
 }
 
 export class CustomIcon extends Modal {
-  plugin: cMenuToolbarPlugin;
-  item: Command;
-  issub: boolean;
-  submitEnterCallback: (this: HTMLTextAreaElement, ev: KeyboardEvent) => any;
-
-  constructor(app: App, plugin: cMenuToolbarPlugin, item: Command, issub: boolean) {
+  constructor(private plugin: cMenuToolbarPlugin, private item: ToolbarCommand, private issub: boolean) {
     super(plugin.app);
-    this.plugin = plugin;
-    this.item = item;
-    this.issub = issub;
     this.containerEl.addClass("cMenuToolbar-Modal");
     this.containerEl.addClass("customicon");
   }
-  onOpen() {
 
+  onOpen() {
     const { contentEl } = this;
     contentEl.createEl("b", { text: "Enter the icon code, it looks like <svg>.... </svg> format" });
+    contentEl.createEl("p", {
+      text: "Only plain shapes are kept (svg, g, path, circle, ellipse, line, polyline, polygon, rect); scripts, links and external references are removed.",
+    });
     const textComponent = new TextAreaComponent(contentEl);
-    textComponent.inputEl.classList.add('wideInputPromptInputEl');
-    textComponent.setPlaceholder("")
-      .setValue(this.item.icon ?? '')
+    textComponent.inputEl.classList.add("wideInputPromptInputEl");
+    textComponent
+      .setPlaceholder("")
+      .setValue(this.item.icon ?? "")
       .onChange(debounce(async (value: string) => {
-
-        this.item.icon = value;
-        let menuID = findmenuID(this.plugin, this.item, this.issub)
-        if (!this.issub) // not a sub item
-        {
-          let index = menuID['index']
-          index === -1 ? this.plugin.settings.menuCommands.push(this.item) :
-            (this.plugin.settings.menuCommands[index].icon = this.item.icon);
-
-        } else {
-          let subindex = menuID['subindex']
-          subindex === -1 ? this.plugin.settings.menuCommands[menuID["index"]].SubmenuCommands.push(this.item) : this.plugin.settings.menuCommands[menuID['index']].SubmenuCommands[subindex].icon = value
-
-        }
+        updateToolbarCommand(this.plugin, this.item, this.issub, "icon", value);
         await this.plugin.saveSettings();
-      }, 100, true)
-      )
-      .inputEl.addEventListener('keydown', this.submitEnterCallback);
+      }, 100, true));
   }
-  onClose() {
-    const { contentEl } = this;
-    contentEl.empty();
-    setTimeout(() => {
-      dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-    }, 100);
-  }
-};
 
+  onClose() {
+    this.contentEl.empty();
+    this.plugin.scheduleRefresh();
+  }
+}
 
 export class ChangeCmdname extends Modal {
-  plugin: cMenuToolbarPlugin;
-  item: Command;
-  issub: boolean;
-  submitEnterCallback: (this: HTMLInputElement, ev: KeyboardEvent) => any;
-  constructor(app: App, plugin: cMenuToolbarPlugin, item: Command, issub: boolean) {
+  constructor(private plugin: cMenuToolbarPlugin, private item: ToolbarCommand, private issub: boolean) {
     super(plugin.app);
-    this.plugin = plugin;
-    this.item = item;
-    this.issub = issub;
     this.containerEl.addClass("cMenuToolbar-Modal");
     this.containerEl.addClass("changename");
   }
-  onOpen() {
 
+  onOpen() {
     const { contentEl } = this;
     contentEl.createEl("b", { text: "Please enter a new name:" });
 
     const textComponent = new TextComponent(contentEl);
-    textComponent.inputEl.classList.add('InputPromptInputEl');
-    textComponent.setPlaceholder("")
-      .setValue(this.item.name ?? '')
-      .onChange(debounce(async (value) => {
-
-        let menuID = findmenuID(this.plugin, this.item, this.issub)
-        this.item.name = value;
-        if (!this.issub) // not a sub item
-        {
-          let index = menuID['index']
-          //  console.log(index,"index")
-          index === -1 ? this.plugin.settings.menuCommands.push(this.item) :
-            (this.plugin.settings.menuCommands[index].name = this.item.name);
-
-        } else {
-          let subindex = menuID['subindex']
-          subindex === -1 ? this.plugin.settings.menuCommands[menuID["index"]].SubmenuCommands.push(this.item) : this.plugin.settings.menuCommands[menuID['index']].SubmenuCommands[subindex].name = value
-
-        }
+    textComponent.inputEl.classList.add("InputPromptInputEl");
+    textComponent
+      .setPlaceholder("")
+      .setValue(this.item.name ?? "")
+      .onChange(debounce(async (value: string) => {
+        updateToolbarCommand(this.plugin, this.item, this.issub, "name", value);
         await this.plugin.saveSettings();
-      }, 100, true))
-      .inputEl.addEventListener('keydown', this.submitEnterCallback);
+      }, 100, true));
   }
-  onClose() {
-    const { contentEl } = this;
-    contentEl.empty();
-    setTimeout(() => {
-      dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-    }, 100);
-  }
-};
 
+  onClose() {
+    this.contentEl.empty();
+    this.plugin.scheduleRefresh();
+  }
+}
+
+/** Slider to move the toolbar (vertical offset in "top" mode, distance from the bottom otherwise). */
 export class openSlider extends Modal {
-  plugin: cMenuToolbarPlugin;
-  constructor(app: App, plugin: cMenuToolbarPlugin) {
+  constructor(private plugin: cMenuToolbarPlugin) {
     super(plugin.app);
-    this.plugin = plugin;
     this.containerEl.addClass("cMenuToolbar-Modal");
   }
-  onOpen() {
 
+  onOpen() {
     const { contentEl } = this;
+    const settings = this.plugin.settings;
+    const isTop = settings.positionStyle == "top";
     contentEl.createEl("p", { text: "Drag the slider to move the position" });
-    if (this.plugin.settings.positionStyle == "top") {
-      let topem =  (this.plugin.settings.cMenuBottomValue - 4.25)*5;
-      new SliderComponent(contentEl)
-        .setLimits(0, 80, 0.5)
-        .setValue(topem)
-        .onChange(debounce(async (value) => {
-          console.log(`%c${value}px`, "color: Violet");
-          this.plugin.settings.cMenuBottomValue = value/5 + 4.25;
-          setBottomValue(this.plugin.settings);
-          await this.plugin.saveSettings();
-          setTimeout(() => {
-            dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-          }, 100);
-        }, 100, true))
-        .setDynamicTooltip();
-    }else{
-    new SliderComponent(contentEl)
-      .setLimits(2, 18, 0.25)
-      .setValue(this.plugin.settings.cMenuBottomValue)
-      .onChange(debounce(async (value) => {
-        console.log(`%c${value}em`, "color: Violet");
-        this.plugin.settings.cMenuBottomValue = value;
-        setBottomValue(this.plugin.settings);
-        await this.plugin.saveSettings();
-        setTimeout(() => {
-          dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-        }, 100);
-      }, 100, true))
-      .setDynamicTooltip();
-    }
+
+    const apply = debounce(async (value: number) => {
+      // In "top" mode the slider shows pixels, the setting is stored in em.
+      settings.cMenuBottomValue = isTop ? value / 5 + 4.25 : value;
+      setBottomValue(settings);
+      await this.plugin.saveSettings();
+      this.plugin.scheduleRefresh();
+    }, 100, true);
+
+    const slider = new SliderComponent(contentEl);
+    if (isTop) slider.setLimits(0, 80, 0.5).setValue((settings.cMenuBottomValue - 4.25) * 5);
+    else slider.setLimits(2, 18, 0.25).setValue(settings.cMenuBottomValue);
+    slider.onChange(apply).setDynamicTooltip();
   }
+
   onClose() {
-    const { contentEl } = this;
-    contentEl.empty();
+    this.contentEl.empty();
   }
-};
+}

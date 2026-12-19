@@ -1,23 +1,28 @@
 import type cMenuToolbarPlugin from "../plugin/main";
 import { CommandPicker, ChooseFromIconList, ChangeCmdname } from "../modals/suggesterModals";
-import { App, Setting, PluginSettingTab, Command } from "obsidian";
-import { APPEND_METHODS, AESTHETIC_STYLES, POSITION_STYLES } from "../settings/settingsData";
-import { selfDestruct, cMenuToolbarPopover, checkHtml } from "../modals/cMenuToolbarModal";
+import { App, Setting, PluginSettingTab, debounce } from "obsidian";
+import {
+  APPEND_METHODS,
+  AESTHETIC_STYLES,
+  POSITION_STYLES,
+  CUSTOM_COLOR_SLOTS,
+  DIVIDER_ID,
+  ToolbarCommand,
+} from "../settings/settingsData";
 import Sortable from "sortablejs";
-import { debounce } from "obsidian";
 import { GenNonDuplicateID } from "../util/util";
+import { renderIcon } from "../util/svg";
 
-const CUSTOM_COLOR_SLOTS = [1, 2, 3, 4, 5] as const;
-type CustomColorKey = `custom_bg${typeof CUSTOM_COLOR_SLOTS[number]}` | `custom_fc${typeof CUSTOM_COLOR_SLOTS[number]}`;
+const HEX_COLOR = /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/;
 
-/** "#rrggbb" part of a "#rrggbb" or "#rrggbbaa" colour. */
+/** "#rrggbb" part of a "#rrggbb" or "#rrggbbaa" colour (black for anything else). */
 function rgbPart(color: string): string {
-  return /^#[0-9a-fA-F]{6}/.test(color) ? color.slice(0, 7) : "#000000";
+  return HEX_COLOR.test(color) ? color.slice(0, 7) : "#000000";
 }
 
 /** "aa" part of a "#rrggbbaa" colour, or "" if the colour is opaque. */
 function alphaPart(color: string): string {
-  return /^#[0-9a-fA-F]{8}$/.test(color) ? color.slice(7) : "";
+  return HEX_COLOR.test(color) ? color.slice(7) : "";
 }
 
 function alphaToPercent(color: string): number {
@@ -30,33 +35,21 @@ function percentToAlpha(percent: number): string {
   return Math.round((Math.max(0, percent) / 100) * 255).toString(16).padStart(2, "0").toUpperCase();
 }
 
-export function getComandindex(item: any, arr: any[]): number {
-  let idx;
-  arr.forEach((el, index) => {
-    if (el.id === item) {
-      idx = index;
-    }
-  });
-  return idx;
-}
-
 export class cMenuToolbarSettingTab extends PluginSettingTab {
   plugin: cMenuToolbarPlugin;
-  appendMethod: string;
   constructor(app: App, plugin: cMenuToolbarPlugin) {
     super(app, plugin);
     this.plugin = plugin;
-    addEventListener("cMenuToolbar-NewCommand", () => {
-      selfDestruct();
-      cMenuToolbarPopover(app, this.plugin);
-      this.display();
-    });
+  }
+
+  /** Re-renders the tab after the toolbar configuration changed, but only while it is on screen. */
+  redisplayIfVisible(): void {
+    if (this.containerEl.isConnected && this.containerEl.isShown()) this.display();
   }
 
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h2", { text: "Plugin Settings" });
     new Setting(containerEl)
       .setName("Editing Toolbar append method")
       .setDesc(
@@ -90,9 +83,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .onChange((aestheticStyle: string) => {
             this.plugin.settings.aestheticStyle = aestheticStyle;
             this.plugin.saveSettings();
-            setTimeout(() => {
-              dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-            }, 100);
+            this.plugin.scheduleRefresh(100);
           });
       });
     new Setting(containerEl)
@@ -109,7 +100,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .onChange((positionStyle: string) => {
             this.plugin.settings.positionStyle = positionStyle;
             this.plugin.saveSettings();
-            dispatchEvent(new Event("cMenuToolbar-NewCommand"));
+            this.plugin.refreshToolbar();
           });
       });
     if (this.plugin.settings.positionStyle == "top") {
@@ -123,10 +114,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .onChange((value) => {
             this.plugin.settings.autohide = value;
             this.plugin.saveSettings();
-            setTimeout(() => {
-              this.display();
-              dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-            }, 100);
+            this.plugin.scheduleRefresh(100);
           }));
     }
     if (this.plugin.settings.positionStyle == "fixed") {
@@ -165,9 +153,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
         .onChange((value) => {
           this.plugin.settings.isLoadOnMobile = value;
           this.plugin.saveSettings();
-          setTimeout(() => {
-            dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-          }, 100);
+          this.plugin.scheduleRefresh(100);
         }));
     new Setting(containerEl)
       .setName("Editing Toolbar refresh"
@@ -182,22 +168,21 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .setClass("cMenuToolbarSettingsButtonRefresh")
           .setTooltip("Refresh")
           .onClick(() => {
-            setTimeout(() => {
-              dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-            }, 100);
-            console.log(`%ccMenuToolbar refreshed`, "color: Violet");
+            this.plugin.scheduleRefresh(100);
           });
       });
 
     const addColorPickers = (setting: Setting, prefix: "custom_bg" | "custom_fc") => {
       CUSTOM_COLOR_SLOTS.forEach((slot) => {
-        const key: CustomColorKey = `${prefix}${slot}`;
+        const key = `${prefix}${slot}` as const;
         setting.addColorPicker((picker) => {
           picker
             .setValue(rgbPart(this.plugin.settings[key]))
             .onChange(async (value) => {
-              // The native picker has no alpha channel: keep the opacity that was stored before.
-              this.plugin.settings[key] = value + alphaPart(this.plugin.settings[key]);
+              // The native picker has no alpha channel. Background colours keep the opacity that was
+              // stored before; font colours are always opaque.
+              const alpha = prefix == "custom_bg" ? alphaPart(this.plugin.settings[key]) : "";
+              this.plugin.settings[key] = value + alpha;
               await this.plugin.saveSettings();
             });
         });
@@ -206,31 +191,39 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
 
     new Setting(containerEl)
       .setName("Custom background colours")
-      .setDesc("Click on the picker to adjust the colour")
-      .setClass('custom_bg')
+      .setDesc("Click on a colour to change it")
+      .setClass("custom_bg")
       .then((setting) => addColorPickers(setting, "custom_bg"));
 
     new Setting(containerEl)
       .setName("Custom background opacity")
-      .setDesc("Opacity (in percent) that is applied to all five custom background colours.")
+      .setDesc("Moving this slider sets the same opacity (in percent) for all five custom background colours.")
       .addSlider((slider) => {
         slider
-          .setLimits(10, 100, 5)
+          .setLimits(5, 100, 5)
           .setValue(alphaToPercent(this.plugin.settings.custom_bg1))
           .setDynamicTooltip()
-          .onChange(async (percent) => {
-            CUSTOM_COLOR_SLOTS.forEach((slot) => {
-              const key: CustomColorKey = `custom_bg${slot}`;
-              this.plugin.settings[key] = rgbPart(this.plugin.settings[key]) + percentToAlpha(percent);
-            });
-            await this.plugin.saveSettings();
-          });
+          .onChange(
+            debounce(
+              async (percent: number) => {
+                CUSTOM_COLOR_SLOTS.forEach((slot) => {
+                  const key = `custom_bg${slot}` as const;
+                  const color = this.plugin.settings[key];
+                  // Colours in another notation (e.g. from a hand-edited settings file) are left alone.
+                  if (HEX_COLOR.test(color)) this.plugin.settings[key] = rgbPart(color) + percentToAlpha(percent);
+                });
+                await this.plugin.saveSettings();
+              },
+              100,
+              true
+            )
+          );
       });
 
     new Setting(containerEl)
       .setName("Custom font colours")
-      .setDesc("Click on the picker to adjust the colour")
-      .setClass('custom_font')
+      .setDesc("Click on a colour to change it")
+      .setClass("custom_font")
       .then((setting) => addColorPickers(setting, "custom_fc"));
 
     new Setting(containerEl)
@@ -247,14 +240,30 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           .setClass("cMenuToolbarSettingsButtonAdd")
           .onClick(() => {
             new CommandPicker(this.plugin).open();
-            setTimeout(() => {
-              dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-            }, 100);
+            this.plugin.scheduleRefresh(100);
           });
       });
     const cMenuToolbarCommandsContainer = containerEl.createEl("div", {
       cls: "cMenuToolbarSettingsTabsContainer",
     });
+    // Maps every sortable list element to the part of the configuration it shows.
+    const lists = new Map<HTMLElement, ToolbarCommand[]>();
+    lists.set(cMenuToolbarCommandsContainer, this.plugin.settings.menuCommands);
+    const onSort = (listEl: HTMLElement) => (evt: Sortable.SortableEvent) => {
+      // When an item moves between two lists the event fires on both; it is handled on the target list.
+      if (evt.to === listEl) {
+        const from = lists.get(evt.from);
+        const to = lists.get(evt.to);
+        if (from && to && evt.oldIndex !== undefined && evt.newIndex !== undefined) {
+          const [moved] = from.splice(evt.oldIndex, 1);
+          if (moved) {
+            to.splice(evt.newIndex, 0, moved);
+            void this.plugin.saveSettings();
+          }
+        }
+      }
+      this.plugin.scheduleRefresh(300);
+    };
     let dragele = "";
     Sortable.create(cMenuToolbarCommandsContainer, {
       group: "item",
@@ -269,17 +278,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       swapThreshold: 0.7,
       fallbackClass: "sortable-fallback",
       easing: "cubic-bezier(1, 0, 0, 1)",
-      onSort: (command) => {
-        if (command.from.className === command.to.className) {
-          const arrayResult = this.plugin.settings.menuCommands;
-          const [removed] = arrayResult.splice(command.oldIndex, 1)
-          arrayResult.splice(command.newIndex, 0, removed);
-          this.plugin.saveSettings();
-        }
-        setTimeout(() => {
-          dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-        }, 300);
-      },
+      onSort: onSort(cMenuToolbarCommandsContainer),
       onStart: function (evt) {
         dragele = evt.item.className;
       },
@@ -287,10 +286,11 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     });
 
 
-    this.plugin.settings.menuCommands.forEach((newCommand: Command, index: number) => {
+    this.plugin.settings.menuCommands.forEach((newCommand: ToolbarCommand, index: number) => {
       const setting = new Setting(cMenuToolbarCommandsContainer)
 
-      if ("SubmenuCommands" in newCommand) {
+      const subCommands = newCommand.SubmenuCommands;
+      if (subCommands) {
 
         setting.settingEl.setAttribute("data-id", newCommand.id)
         setting
@@ -303,7 +303,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
               .onClick(async () => {
                 new ChooseFromIconList(this.plugin, newCommand, false).open();
               });
-            checkHtml(newCommand.icon) ? addicon.buttonEl.innerHTML = newCommand.icon : addicon.setIcon(newCommand.icon)
+            renderIcon(addicon.buttonEl, newCommand.icon);
           })
           .addButton((deleteButton) => {
             deleteButton
@@ -315,20 +315,16 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                 this.plugin.settings.menuCommands.remove(newCommand);
                 await this.plugin.saveSettings();
                 this.display();
-                setTimeout(() => {
-                  dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-                }, 100);
-                console.log(`%cCommand '${newCommand.name}' was removed from cMenuToolbar`, "color: #989cab");
+                this.plugin.scheduleRefresh(100);
               });
           });
 
 
-        if (newCommand.id == "cMenuToolbar-plugin:change-font-color") return;  // colour commands are handled separately
-        if (newCommand.id == "cMenuToolbar-plugin:change-background-color") return;  // colour commands are handled separately
 
         const cMenuToolbarCommandsContainer_sub = setting.settingEl.createEl("div", {
           cls: "cMenuToolbarSettingsTabsContainer_sub",
         });
+        lists.set(cMenuToolbarCommandsContainer_sub, subCommands);
         Sortable.create(cMenuToolbarCommandsContainer_sub, {
           group: {
             name: "item",
@@ -351,75 +347,12 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
           forceFallback: true,
           fallbackClass: "sortable-fallback",
           easing: "cubic-bezier(1, 0, 0, 1)",
-          onStart: function () {},
-          onSort: (command) => {
-
-
-            if (command.from.className === command.to.className) {
-
-              const arrayResult = this.plugin.settings.menuCommands;
-              const subresult = arrayResult[index]?.SubmenuCommands;
-
-
-              if (subresult) {
-
-                const [removed] = subresult.splice(command.oldIndex, 1);
-                subresult.splice(command.newIndex, 0, removed);
-                this.plugin.saveSettings();
-              }
-            } else if (command.to.className === "cMenuToolbarSettingsTabsContainer") {
-              // dragged from a submenu to the top level
-              const arrayResult = this.plugin.settings.menuCommands;
-
-              let cmdindex = getComandindex(command.target.parentElement.dataset["id"], arrayResult);
-
-              const subresult = arrayResult[cmdindex]?.SubmenuCommands;
-
-              if (subresult) {
-
-                  const [removed] = subresult.splice(command.oldIndex, 1);
-                  arrayResult.splice(command.newIndex, 0, removed);
-                  this.plugin.saveSettings();
-
-              } else {
-                console.error('Subresult is undefined.');
-              }
-            } else if (command.from.className === "cMenuToolbarSettingsTabsContainer") {
-              // dragged from the top level into a submenu
-              const arrayResult = this.plugin.settings.menuCommands;
-              const fromDatasetId = command.target.parentElement.dataset["id"];
-
-
-
-              const cmdindex = getComandindex(fromDatasetId, arrayResult);
-
-
-
-
-              const subresult = arrayResult[cmdindex]?.SubmenuCommands;
-
-
-              if (subresult) {
-
-                  const [removed] = arrayResult.splice(command.oldIndex, 1);
-                  subresult.splice(command.newIndex, 0, removed);
-                  this.plugin.saveSettings();
-
-              } else {
-                console.error('Subresult is undefined.');
-              }
-            }
-            setTimeout(() => {
-              dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-            }, 300);
-
-          },
-
+          onSort: onSort(cMenuToolbarCommandsContainer_sub),
         });
 
 
 
-        newCommand.SubmenuCommands.forEach((subCommand: Command) => {
+        subCommands.forEach((subCommand: ToolbarCommand) => {
           const subsetting = new Setting(cMenuToolbarCommandsContainer_sub)
 
           subsetting
@@ -431,7 +364,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                   new ChooseFromIconList(this.plugin, subCommand, true).open();
                 });
 
-              checkHtml(subCommand?.icon) ? addicon.buttonEl.innerHTML = subCommand.icon : addicon.setIcon(subCommand.icon)
+              renderIcon(addicon.buttonEl, subCommand.icon);
             })
             .setName(subCommand.name)
             .addButton((changename) => {
@@ -440,7 +373,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                 .setTooltip("Change Command name")
                 .setClass("cMenuToolbarSettingsButton")
                 .onClick(async () => {
-                  new ChangeCmdname(this.app, this.plugin, subCommand, true).open();
+                  new ChangeCmdname(this.plugin, subCommand, true).open();
                 });
             })
             .addButton((deleteButton) => {
@@ -450,13 +383,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                 .setClass("cMenuToolbarSettingsButton")
                 .setClass("cMenuToolbarSettingsButtonDelete")
                 .onClick(async () => {
-                  newCommand.SubmenuCommands.remove(subCommand);
+                  subCommands.remove(subCommand);
                   await this.plugin.saveSettings();
                   this.display();
-                  setTimeout(() => {
-                    dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-                  }, 100);
-                  console.log(`%cCommand '${newCommand.name}' was removed from cMenuToolbar`, "color: #989cab");
+                  this.plugin.scheduleRefresh(100);
                 });
             });
           subsetting.nameEl;
@@ -466,15 +396,14 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
         setting
           .addButton((addicon) => {
             addicon
-              //    .setIcon(newCommand.icon)
               .setClass("cMenuToolbarSettingsIcon")
               .onClick(async () => {
                 new ChooseFromIconList(this.plugin, newCommand, false).open();
               });
-            checkHtml(newCommand.icon) ? addicon.buttonEl.innerHTML = newCommand.icon : addicon.setIcon(newCommand.icon)
+            renderIcon(addicon.buttonEl, newCommand.icon);
           })
 
-        if (newCommand.id == "cMenuToolbar-Divider-Line") setting.setClass("cMenuToolbar-Divider-Line")
+        if (newCommand.id == DIVIDER_ID) setting.setClass("cMenuToolbar-Divider-Line");
         setting
           .setClass("cMenuToolbarCommandItem")
           .setName(newCommand.name)
@@ -484,7 +413,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
               .setTooltip("Change Command name")
               .setClass("cMenuToolbarSettingsButton")
               .onClick(async () => {
-                new ChangeCmdname(this.app, this.plugin, newCommand, false).open();
+                new ChangeCmdname(this.plugin, newCommand, false).open();
               });
           })
           .addButton((addsubButton) => {
@@ -494,15 +423,12 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
               .setClass("cMenuToolbarSettingsButton")
               .setClass("cMenuToolbarSettingsButtonaddsub")
               .onClick(async () => {
-                const submenu =
-                  { id: "SubmenuCommands-" + GenNonDuplicateID(1), name: "submenu", icon: "remix-Filter3Line", SubmenuCommands: [] };
+                const submenu: ToolbarCommand =
+                  { id: "SubmenuCommands-" + GenNonDuplicateID(1), name: "submenu", icon: "lucide-list-filter", SubmenuCommands: [] };
                 this.plugin.settings.menuCommands.splice(index + 1, 0, submenu);
                 await this.plugin.saveSettings();
                 this.display();
-                setTimeout(() => {
-                  dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-                }, 100);
-                console.log(`%cCommand '${submenu.id}' add `, "color: #989cab");
+                this.plugin.scheduleRefresh(100);
               });
           })
           .addButton((addsubButton) => {
@@ -512,14 +438,12 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
               .setClass("cMenuToolbarSettingsButton")
               .setClass("cMenuToolbarSettingsButtonaddsub")
               .onClick(async () => {
-                const dividermenu =
-                  { id: "cMenuToolbar-Divider-Line", name: "HR", icon: "vertical-split" };
+                const dividermenu: ToolbarCommand =
+                  { id: DIVIDER_ID, name: "HR", icon: "vertical-split" };
                 this.plugin.settings.menuCommands.splice(index + 1, 0, dividermenu);
                 await this.plugin.saveSettings();
                 this.display();
-                setTimeout(() => {
-                  dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-                }, 100);
+                this.plugin.scheduleRefresh(100);
 
               });
           })
@@ -533,10 +457,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                 this.plugin.settings.menuCommands.remove(newCommand);
                 await this.plugin.saveSettings();
                 this.display();
-                setTimeout(() => {
-                  dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-                }, 100);
-                console.log(`%cCommand '${newCommand.name}' was removed from cMenuToolbar`, "color: #989cab");
+                this.plugin.scheduleRefresh(100);
               });
           });
 
@@ -550,9 +471,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
 
   }
   hide(): void {
-    setTimeout(() => {
-      dispatchEvent(new Event("cMenuToolbar-NewCommand"));
-    }, 100);
+    this.plugin.scheduleRefresh(100);
   }
 }
 
