@@ -56,16 +56,6 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
   display(): void {
     const { containerEl } = this;
     containerEl.empty();
-    containerEl.createEl("h1", { text: "Obsidian Editing Toolbar" });
-
-    containerEl.createEl("span", { text: "     作者： " }).createEl("a", {
-      text: "Cuman ✨",
-      href: "https://github.com/cumany",
-    });
-    containerEl.createEl("span", { text: "     教程： " }).createEl("a", {
-      text: "pkmer.cn",
-      href: "https://pkmer.cn/show/20230329145815",
-    });
     containerEl.createEl("h2", { text: "Plugin Settings" });
     new Setting(containerEl)
       .setName("Editing Toolbar append method")

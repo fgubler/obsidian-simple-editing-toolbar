@@ -184,8 +184,9 @@ export default class cMenuToolbarPlugin extends Plugin {
         });
       }
 
-      const isThinoEnabled = app.plugins.enabledPlugins.has("obsidian-memos");
-      if(isThinoEnabled)  this.registerEvent(this.app.workspace.on("thino-editor-created", this.handlecMenuToolbar));
+      // Custom workspace event of the optional Thino plugin. Registering it is harmless if that plugin
+      // is absent, so there is no need to inspect the list of installed plugins.
+      this.registerEvent(this.app.workspace.on("thino-editor-created", this.handlecMenuToolbar));
       this.registerEvent(this.app.workspace.on("active-leaf-change", this.handlecMenuToolbar));
       this.registerEvent(this.app.workspace.on("layout-change", this.handlecMenuToolbar_layout));
       this.registerEvent(this.app.workspace.on("resize", this.handlecMenuToolbar_resize));

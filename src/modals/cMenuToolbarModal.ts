@@ -665,7 +665,7 @@ export function cMenuToolbarPopover(
             );
           }
         } else {
-          if (item.id == "editing-toolbar:change-font-color") {
+          if (item.id == "simple-editing-toolbar:change-font-color") {
             let button2 = new ButtonComponent(cMenuToolbar);
             button2
               .setClass("cMenuToolbarCommandsubItem-font-color")
@@ -721,7 +721,7 @@ export function cMenuToolbarPopover(
                   .setTooltip("Custom Font Color")
                   .onClick(() => {
                     app.setting.open();
-                    app.setting.openTabById("editing-toolbar");
+                    app.setting.openTabById("simple-editing-toolbar");
                     setTimeout(() => {
                       let settingEI = app.setting.activeTab.containerEl.querySelector(".custom_font")
                       if (settingEI) { settingEI.addClass?.("toolbar-cta"); }
@@ -729,7 +729,7 @@ export function cMenuToolbarPopover(
 
                   });
             }
-          } else if (item.id == "editing-toolbar:change-background-color") {
+          } else if (item.id == "simple-editing-toolbar:change-background-color") {
             let button2 = new ButtonComponent(cMenuToolbar);
             button2
               .setClass("cMenuToolbarCommandsubItem-font-color")
@@ -785,7 +785,7 @@ export function cMenuToolbarPopover(
                   .setTooltip("Custom Backgroud Color")
                   .onClick(() => {
                     app.setting.open();
-                    app.setting.openTabById("editing-toolbar");
+                    app.setting.openTabById("simple-editing-toolbar");
                     setTimeout(() => {
                       let settingEI = app.setting.activeTab.containerEl.querySelector(".custom_bg")
                       if (settingEI) { settingEI.addClass?.("toolbar-cta"); }

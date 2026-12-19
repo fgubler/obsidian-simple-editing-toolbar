@@ -1,10 +1,9 @@
 {
-  "id": "editing-toolbar",
-  "name": "Editing Toolbar",
-  "version": "2.4.16",
-  "minAppVersion": "0.14.0",
-  "description": "The Obsidian Editing Toolbar is modified from cmenu, which provides more powerful customization settings and has many built-in editing commands to be a MS Word-like toolbar editing experience.",
-  "author": "Cuman",
-  "authorUrl": "https://github.com/cumany/obsidian-editing-toolbar",
+  "id": "simple-editing-toolbar",
+  "name": "Simple Editing Toolbar",
+  "version": "1.0.0",
+  "minAppVersion": "1.7.2",
+  "description": "A simple, offline, English-only editing toolbar with customisable commands.",
+  "author": "fgubler (based on Editing Toolbar 2.4.16 by Cuman)",
   "isDesktopOnly": false
 }
