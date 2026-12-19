@@ -9,11 +9,7 @@
     "typecheck": "tsc --noEmit",
     "build": "node -e \"require('fs').rmSync('.build',{recursive:true,force:true})\" && tsc && rollup --config rollup.config.mjs"
   },
-  "dependencies": {
-    "sortablejs": "1.15.7"
-  },
   "devDependencies": {
-    "@types/sortablejs": "1.15.9",
     "obsidian": "1.16.0",
     "rollup": "5.0.4",
     "typescript": "7.1.2"

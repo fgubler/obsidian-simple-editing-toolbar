@@ -1,7 +1,4 @@
-import { App, Editor, ItemView } from "obsidian";
-
-/** View types in which the toolbar is shown: Obsidian's markdown view and the editor of the Thino plugin. */
-const TOOLBAR_VIEW_TYPES = ["markdown", "thino_view"];
+import { App, Editor, ItemView, MarkdownView } from "obsidian";
 
 export async function wait(delay: number): Promise<void> {
   return new Promise((resolve) => window.setTimeout(resolve, delay));
@@ -12,14 +9,9 @@ export function GenNonDuplicateID(randomLength: number): string {
   return Date.now().toString(36) + Math.random().toString(36).slice(3, 3 + randomLength);
 }
 
-/**
- * The editor the user is currently working in, if any. Third-party views (Thino) may not announce
- * themselves as `activeEditor` but still expose an `editor` property on the view.
- */
+/** The editor the user is currently working in, if any. */
 export function getActiveEditor(app: App): Editor | null {
-  const editor = app.workspace.activeEditor?.editor;
-  if (editor) return editor;
-  return (getToolbarView(app) as (ItemView & { editor?: Editor }) | null)?.editor ?? null;
+  return app.workspace.activeEditor?.editor ?? null;
 }
 
 /** Container element of the active view (whatever its type). */
@@ -27,10 +19,9 @@ export function getActiveViewContainer(app: App): HTMLElement | null {
   return app.workspace.getActiveViewOfType(ItemView)?.containerEl ?? null;
 }
 
-/** The active view, if it is one the toolbar supports. */
-export function getToolbarView(app: App): ItemView | null {
-  const view = app.workspace.getActiveViewOfType(ItemView);
-  return view && TOOLBAR_VIEW_TYPES.includes(view.getViewType()) ? view : null;
+/** The active view, if it is one the toolbar supports (a markdown view). */
+export function getToolbarView(app: App): MarkdownView | null {
+  return app.workspace.getActiveViewOfType(MarkdownView);
 }
 
 /** All documents (main window and pop-out windows) that can contain a toolbar. */

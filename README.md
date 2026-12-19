@@ -14,9 +14,8 @@ Everything that was added upstream after 2.4.16 is intentionally not part of thi
 - **No network access.** The plugin contains no code that contacts any server, loads remote resources or opens
   links. It needs no internet connection.
 - **English only.** The translation layer and all other languages were removed.
-- **Minimal dependencies.** One runtime dependency ([SortableJS](https://github.com/SortableJS/Sortable), used for
-  drag and drop in the settings) and three build-time dependencies (`typescript`, `rollup`, the `obsidian` type
-  definitions; plus the type definitions for SortableJS). Versions are pinned and locked.
+- **Minimal dependencies.** No runtime dependencies: `main.js` contains only the plugin's own code. Three
+  build-time dependencies (`typescript`, `rollup`, the `obsidian` type definitions). Versions are pinned and locked.
 - **Readable build.** `main.js` is bundled but not minified, so it can be audited.
 - **Own plugin id** (`simple-editing-toolbar`), so Obsidian never offers the upstream plugin as an "update".
 - **Current Obsidian API**, strict TypeScript, and custom SVG icons are sanitised before they are displayed.
@@ -26,7 +25,7 @@ Everything that was added upstream after 2.4.16 is intentionally not part of thi
 
 - Toolbar position: **top** of the editor, **fixed** (floating at the bottom) or **following** the text selection.
 - Three looks: default, tiny, glass. Optional auto-hide for the top toolbar.
-- Any Obsidian command can be added to the toolbar; commands can be renamed, reordered by drag and drop, grouped
+- Any Obsidian command can be added to the toolbar; commands can be renamed, reordered with move buttons, grouped
   in submenus, separated by dividers and given another icon (built-in icons or your own SVG).
 - Font colour and background colour palettes with five custom colours each, and "format brushes" that apply a
   colour (or clear the formatting) on every new selection until switched off with the middle or right mouse button.
@@ -62,8 +61,7 @@ variants that return the focus to the editor.
 - A few undocumented Obsidian internals are used because no public API exists for them: running and listing
   commands, reading the hotkey of a toolbar command for its tooltip, opening the plugin's settings tab, cursor
   coordinates and the editor element for the "following" toolbar, the editor's list indent/unindent helpers,
-  showing/hiding the ribbon in workspace fullscreen, and the editor of the optional Thino plugin's view. None of
-  this data leaves the application.
+  and showing/hiding the ribbon in workspace fullscreen. None of this data leaves the application.
 - Custom SVG icons are reduced to plain shapes before they are displayed; a damaged settings file falls back to
   defaults value by value.
 

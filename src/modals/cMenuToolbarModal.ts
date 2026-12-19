@@ -1,4 +1,4 @@
-import { App, ButtonComponent, Editor, Hotkey, MarkdownView, Notice, Platform, TooltipOptions } from "obsidian";
+import { App, ButtonComponent, Editor, Hotkey, Notice, Platform, TooltipOptions } from "obsidian";
 import type cMenuToolbarPlugin from "../plugin/main";
 import { setBottomValue } from "../util/statusBarConstants";
 import {
@@ -87,13 +87,9 @@ export const getCoords = (editor: Editor): Coords | null => {
   return (editor as Editor & EditorInternals).cm?.coordsAtPos?.(editor.posToOffset(cursorFrom)) ?? null;
 };
 
-/** True if the active view is a supported view in editing ("source") mode. */
+/** True if the active view is a markdown view in editing ("source") mode. */
 export function isSource(app: App): boolean {
-  const view = getToolbarView(app);
-  if (!view) return false;
-  if (view instanceof MarkdownView) return view.getMode() === "source";
-  // Third-party view (Thino): it may or may not offer getMode().
-  return (view as { getMode?: () => string }).getMode?.() === "source";
+  return getToolbarView(app)?.getMode() === "source";
 }
 
 function focusEditor(app: App) {

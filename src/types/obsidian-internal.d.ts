@@ -6,8 +6,7 @@ import "obsidian";
  * is declared as narrowly as possible and optional members are checked before use.
  *
  * The remaining internals are declared next to their single use: `EditorInternals`
- * (cursor coordinates, modals/cMenuToolbarModal.ts), `ListEditing` (plugin/main.ts) and the
- * `editor`/`getMode` members of the third-party Thino view (util/util.ts, cMenuToolbarModal.ts).
+ * (cursor coordinates, modals/cMenuToolbarModal.ts) and `ListEditing` (plugin/main.ts).
  */
 declare module "obsidian" {
   interface App {
@@ -24,11 +23,6 @@ declare module "obsidian" {
       openTabById(id: string): SettingTab | null;
       activeTab: SettingTab | null;
     };
-  }
-
-  interface Workspace {
-    /** Custom event fired by the optional Thino plugin when it creates its editor. */
-    on(name: "thino-editor-created", callback: () => unknown, ctx?: unknown): EventRef;
   }
 
   interface WorkspaceRibbon {

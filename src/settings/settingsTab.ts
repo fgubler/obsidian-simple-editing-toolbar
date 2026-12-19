@@ -1,6 +1,6 @@
 import type cMenuToolbarPlugin from "../plugin/main";
 import { CommandPicker, ChooseFromIconList, ChangeCmdname } from "../modals/suggesterModals";
-import { App, Setting, PluginSettingTab, debounce } from "obsidian";
+import { App, Menu, Setting, PluginSettingTab, debounce } from "obsidian";
 import {
   APPEND_METHODS,
   AESTHETIC_STYLES,
@@ -9,7 +9,6 @@ import {
   DIVIDER_ID,
   ToolbarCommand,
 } from "../settings/settingsData";
-import Sortable from "sortablejs";
 import { GenNonDuplicateID } from "../util/util";
 import { renderIcon } from "../util/svg";
 
@@ -37,7 +36,8 @@ function percentToAlpha(percent: number): string {
 
 export class cMenuToolbarSettingTab extends PluginSettingTab {
   plugin: cMenuToolbarPlugin;
-  private sortables: Sortable[] = [];
+  /** Rows of the command list, by the command they show. Rebuilt by display(). */
+  private rows = new Map<ToolbarCommand, HTMLElement>();
   constructor(app: App, plugin: cMenuToolbarPlugin) {
     super(app, plugin);
     this.plugin = plugin;
@@ -48,16 +48,10 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     if (this.containerEl.isConnected && this.containerEl.isShown()) this.display();
   }
 
-  private destroySortables(): void {
-    this.sortables.forEach((sortable) => sortable.destroy());
-    this.sortables = [];
-  }
-
   display(): void {
     const { containerEl } = this;
     // The tab is rebuilt after most changes: keep the scroll position.
     const scrollTop = containerEl.scrollTop;
-    this.destroySortables();
     containerEl.empty();
     new Setting(containerEl)
       .setName("Toolbar append method")
@@ -239,7 +233,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
       .setName("Toolbar commands"
       )
       .setDesc(
-        "Add a command onto the toolbar from Obsidian's commands library. To reorder the commands, drag and drop the command items. To delete them, use the delete button to the right of the command item. The toolbar will not automatically refresh after reordering commands. Use the refresh button above."
+        "Add a command onto the toolbar from Obsidian's commands library. Use the arrow buttons of a command to move it up or down, into a submenu or out of it, and the delete button to remove it."
       )
       .addButton((addButton) => {
         addButton
@@ -255,44 +249,90 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
     const cMenuToolbarCommandsContainer = containerEl.createEl("div", {
       cls: "cMenuToolbarSettingsTabsContainer",
     });
-    // Maps every sortable list element to the part of the configuration it shows.
-    const lists = new Map<HTMLElement, ToolbarCommand[]>();
-    lists.set(cMenuToolbarCommandsContainer, this.plugin.settings.menuCommands);
-    const onSort = (listEl: HTMLElement) => (evt: Sortable.SortableEvent) => {
-      // When an item moves between two lists the event fires on both; it is handled on the target list.
-      if (evt.to === listEl) {
-        const from = lists.get(evt.from);
-        const to = lists.get(evt.to);
-        if (from && to && evt.oldIndex !== undefined && evt.newIndex !== undefined) {
-          const [moved] = from.splice(evt.oldIndex, 1);
-          if (moved) {
-            to.splice(evt.newIndex, 0, moved);
-            void this.plugin.saveSettings();
-          }
-        }
-      }
-      this.plugin.scheduleRefresh(300);
-    };
-    let dragele = "";
-    this.sortables.push(Sortable.create(cMenuToolbarCommandsContainer, {
-      group: "item",
-      animation: 500,
-      draggable: ".setting-item",
-      ghostClass: "sortable-ghost",
-      chosenClass: "sortable-chosen",
-      dragClass: "sortable-drag",
-      dragoverBubble: false,
-      forceFallback: true,
-      fallbackOnBody: true,
-      swapThreshold: 0.7,
-      fallbackClass: "sortable-fallback",
-      easing: "cubic-bezier(1, 0, 0, 1)",
-      onSort: onSort(cMenuToolbarCommandsContainer),
-      onStart: function (evt) {
-        dragele = evt.item.className;
-      },
-    }));
+    const commands = this.plugin.settings.menuCommands;
+    const rows = new Map<ToolbarCommand, HTMLElement>();
+    this.rows = rows;
 
+    /** Saves, rebuilds the list and keeps the row of `command` where it was on screen. */
+    const moved = async (command: ToolbarCommand, row: HTMLElement) => {
+      const before = row.getBoundingClientRect().top;
+      await this.plugin.saveSettings();
+      this.display();
+      const after = this.rows.get(command)?.getBoundingClientRect().top;
+      if (after !== undefined) containerEl.scrollTop += after - before;
+      this.plugin.scheduleRefresh(100);
+    };
+
+    /**
+     * Adds the buttons that change the position of `command`: up and down within `list`, and
+     * into a submenu (top level commands) or out of it (`parent` is the submenu it is in).
+     */
+    const addMoveButtons = (setting: Setting, list: ToolbarCommand[], command: ToolbarCommand, parent?: ToolbarCommand) => {
+      const row = setting.settingEl;
+      rows.set(command, row);
+      const index = list.indexOf(command);
+      const shift = (offset: number) => {
+        list.splice(index, 1);
+        list.splice(index + offset, 0, command);
+        void moved(command, row);
+      };
+      setting.addButton((button) => button
+        .setIcon("arrow-up")
+        .setTooltip("Move up")
+        .setClass("cMenuToolbarSettingsButton")
+        .setClass("cMenuToolbarSettingsButtonMove")
+        .setDisabled(index === 0)
+        .onClick(() => shift(-1)));
+      setting.addButton((button) => button
+        .setIcon("arrow-down")
+        .setTooltip("Move down")
+        .setClass("cMenuToolbarSettingsButton")
+        .setClass("cMenuToolbarSettingsButtonMove")
+        .setDisabled(index === list.length - 1)
+        .onClick(() => shift(1)));
+
+      if (parent) {
+        setting.addButton((button) => button
+          .setIcon("corner-up-left")
+          .setTooltip("Move out of the submenu")
+          .setClass("cMenuToolbarSettingsButton")
+          .setClass("cMenuToolbarSettingsButtonMove")
+          .onClick(() => {
+            list.splice(index, 1);
+            commands.splice(commands.indexOf(parent) + 1, 0, command);
+            void moved(command, row);
+          }));
+        return;
+      }
+
+      // Submenus cannot be nested.
+      const submenus = command.SubmenuCommands ? [] : commands.filter((candidate) => candidate.SubmenuCommands);
+      if (submenus.length === 0) return;
+      const moveInto = (submenu: ToolbarCommand) => {
+        list.splice(index, 1);
+        submenu.SubmenuCommands?.push(command);
+        void moved(command, row);
+      };
+      setting.addButton((button) => button
+        .setIcon("corner-down-right")
+        .setTooltip("Move into a submenu")
+        .setClass("cMenuToolbarSettingsButton")
+        .setClass("cMenuToolbarSettingsButtonMove")
+        .onClick((evt) => {
+          const [only] = submenus;
+          if (only && submenus.length === 1) {
+            moveInto(only);
+            return;
+          }
+          const menu = new Menu();
+          submenus.forEach((submenu, position) => {
+            menu.addItem((item) => item
+              .setTitle(`${position + 1}. ${submenu.name} (${submenu.SubmenuCommands?.length ?? 0})`)
+              .onClick(() => moveInto(submenu)));
+          });
+          menu.showAtMouseEvent(evt);
+        }));
+    };
 
     this.plugin.settings.menuCommands.forEach((newCommand: ToolbarCommand, index: number) => {
       const setting = new Setting(cMenuToolbarCommandsContainer)
@@ -313,6 +353,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
               });
             renderIcon(addicon.buttonEl, newCommand.icon);
           })
+          .then((row) => addMoveButtons(row, commands, newCommand))
           .addButton((deleteButton) => {
             deleteButton
               .setIcon("cMenuToolbarDelete")
@@ -332,37 +373,6 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
         const cMenuToolbarCommandsContainer_sub = setting.settingEl.createEl("div", {
           cls: "cMenuToolbarSettingsTabsContainer_sub",
         });
-        lists.set(cMenuToolbarCommandsContainer_sub, subCommands);
-        this.sortables.push(Sortable.create(cMenuToolbarCommandsContainer_sub, {
-          group: {
-            name: "item",
-            pull: true,
-            put: function () {
-              if (dragele.includes("cMenuToolbarCommandsubItem"))
-                return false;
-              else return true;
-            }
-
-          },
-          draggable: ".setting-item",
-          animation: 150,
-          ghostClass: "sortable-ghost",
-          chosenClass: "sortable-chosen",
-          dragClass: "sortable-drag",
-          dragoverBubble: false,
-          fallbackOnBody: true,
-          swapThreshold: 0.7,
-          forceFallback: true,
-          fallbackClass: "sortable-fallback",
-          easing: "cubic-bezier(1, 0, 0, 1)",
-          onStart: (evt) => {
-            dragele = evt.item.className;
-          },
-          onSort: onSort(cMenuToolbarCommandsContainer_sub),
-        }));
-
-
-
         subCommands.forEach((subCommand: ToolbarCommand) => {
           const subsetting = new Setting(cMenuToolbarCommandsContainer_sub)
 
@@ -387,6 +397,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
                   new ChangeCmdname(this.plugin, subCommand, true).open();
                 });
             })
+            .then((row) => addMoveButtons(row, subCommands, subCommand, newCommand))
             .addButton((deleteButton) => {
               deleteButton
                 .setIcon("cMenuToolbarDelete")
@@ -457,6 +468,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
 
               });
           })
+          .then((row) => addMoveButtons(row, commands, newCommand))
           .addButton((deleteButton) => {
             deleteButton
               .setIcon("cMenuToolbarDelete")
@@ -479,7 +491,7 @@ export class cMenuToolbarSettingTab extends PluginSettingTab {
   }
 
   hide(): void {
-    this.destroySortables();
+    this.rows = new Map();
     super.hide();
     this.plugin.scheduleRefresh(100);
   }
