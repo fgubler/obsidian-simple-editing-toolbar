@@ -80,6 +80,21 @@ try {
   const fontPanel = () => font().parentElement.querySelector(".cMenuToolbar-submenu");
   const headingPanel = () => q('button[aria-label="Header 1"]', toolbar).parentElement;
 
+  // Measure whole top-level items, not the two adjacent buttons in a colour control.
+  // The normal gap is added between items; space-around distributes all extra room
+  // evenly and leaves matching half-spaces at the two ends.
+  function checkEvenSpacing(label) {
+    const items = [...toolbar.children].filter(el => visible(el) && el !== overflow());
+    const rects = items.map(el => el.getBoundingClientRect());
+    const row = toolbar.getBoundingClientRect();
+    const gaps = rects.slice(1).map((rect, i) => rect.left - rects[i].right);
+    const left = rects[0].left - row.left;
+    const right = row.right - rects.at(-1).right;
+    check(Math.abs(left - right) <= 1, label + " balanced row margins");
+    check(Math.max(...gaps) - Math.min(...gaps) <= 1, label + " equal spaces between command groups");
+    check(right <= 30, label + " distributes controls across the full width");
+  }
+
   for (const style of ["default", "tiny", "glass"]) {
     toolbar = render({ aestheticStyle: style });
     check(!visible(more()), style + " unnecessary More button");
@@ -88,6 +103,7 @@ try {
     check(primaryButtons().length > 12, style + " icon row");
     check(new Set(primaryButtons().map((b) => Math.round(b.getBoundingClientRect().top + b.offsetHeight / 2))).size === 1, style + " one line");
     check(qa(".cMenuToolbar-button > svg", toolbar).every((svg) => svg.getBoundingClientRect().width <= 19.1), style + " bounded icons");
+    checkEvenSpacing(style);
     click(list());
     check(visible(listPanel()), style + " list dropdown opens");
     check(primaryButtons().every((b) => b.getBoundingClientRect().bottom <= toolbar.getBoundingClientRect().bottom), style + " row unchanged");
@@ -123,11 +139,16 @@ try {
     click(list());
     check(!visible(listPanel()), style + " second click closes");
   }
+  view.contentEl.style.width = "1150px";
+  updateToolbarLayout(toolbar);
+  checkEvenSpacing("wide pane");
+
   // Use the real measured widths to move whole groups, including the colour split controls.
   view.contentEl.style.width = "350px";
   updateToolbarLayout(toolbar);
   check(visible(more()), "More on narrow pane");
   check(!visible(overflow()), "Overflow initially hidden");
+  checkEvenSpacing("narrow pane with More");
   check(primaryButtons().every((b) => b.getBoundingClientRect().right <= toolbar.getBoundingClientRect().right + 0.5), "Toolbar fits narrow pane");
   click(more());
   check(visible(overflow()), "Overflow opens");
@@ -142,6 +163,7 @@ try {
   view.contentEl.style.width = "900px";
   updateToolbarLayout(toolbar);
   check(!visible(more()) && primaryButtons().length > 12, "Expanding pane restores icon row");
+  checkEvenSpacing("expanded pane");
 
   toolbar = render({ positionStyle: "fixed" });
   click(list());
