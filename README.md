@@ -91,6 +91,37 @@ npm run build
 
 `npm run build` compiles the TypeScript sources with `tsc` and bundles them with rollup into `main.js`.
 
+### Development mode
+
+Run the watcher after installing the pinned build dependencies:
+
+```sh
+npm run dev
+```
+
+It builds immediately, then rebuilds on changes to the TypeScript sources, stylesheet, manifest, or build configuration.
+If this repository is cloned directly into `<your vault>/.obsidian/plugins/simple-editing-toolbar/`, the generated
+`main.js` is already in the correct place. Otherwise, supply the destination plugin directory explicitly:
+
+```sh
+npm run dev -- "/path/to/your vault/.obsidian/plugins/simple-editing-toolbar"
+```
+
+Only the three installation files (`main.js`, `manifest.json`, `styles.css`) are copied after successful builds.
+Existing settings (`data.json`) are untouched. The watcher uses Node's built-in APIs and does not add a dependency.
+It keeps running after compilation errors and rebuilds when you fix them. Stop it with Ctrl+C.
+
+Enable the plugin in Obsidian. If you already use a development hot-reload mechanism, it can pick up the generated
+files; otherwise reload the plugin (disable and re-enable it) or reload Obsidian after a successful build.
+The watcher itself does not install or require a hot-reload plugin.
+
+### Why Rollup?
+
+TypeScript emits separate JavaScript modules; Rollup combines them into the single CommonJS `main.js` used by Obsidian.
+It is a build-time tool only, leaving the Obsidian-provided API as the sole runtime import. Keeping the bundler lets us
+retain the modular TypeScript sources, the three-file installation and a readable, unminified build.
+
+
 ### Toolbar regression test
 
 With Chromium installed locally, run:
