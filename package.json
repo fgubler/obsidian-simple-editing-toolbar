@@ -1,8 +1,8 @@
 {
   "name": "obsidian-simple-editing-toolbar",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
-  "description": "A simple, offline, English-only editing toolbar for Obsidian.",
+  "description": "A simple, offline editing toolbar for Obsidian.",
   "type": "module",
   "license": "MPL-2.0",
   "scripts": {

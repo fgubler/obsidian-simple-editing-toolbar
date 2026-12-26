@@ -21,7 +21,8 @@
 #cMenuToolbarModalBar.top {
   display: flex;
   flex-wrap: nowrap;
-  justify-content: flex-start;
+  /* Match the original toolbar: distribute whole command groups across the row. */
+  justify-content: space-around;
   position: relative;
   width: 100%;
   min-width: 0;
