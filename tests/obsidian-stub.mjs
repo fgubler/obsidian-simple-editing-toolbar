@@ -2,7 +2,8 @@
 export class ItemView {}
 export class MarkdownView extends ItemView {}
 export class Plugin {
-  constructor(app) { this.app = app; }
+  constructor(app) { this.app = app; this.registeredCommands = new Map(); }
+  addCommand(command) { this.registeredCommands.set(command.id, command); }
   registerDomEvent(target, type, callback) { target.addEventListener(type, callback); }
   async saveData() {}
 }
