@@ -22,7 +22,12 @@ import {
 const TOOLBAR_ID = "cMenuToolbarModalBar";
 const POPOVER_ID = "cMenuToolbarPopoverBar";
 const TOOLBAR_SELECTOR = `#${TOOLBAR_ID}, #${POPOVER_ID}`;
-const BUTTON_WIDTH = 26;
+const toolbarLayouts = new WeakMap<HTMLElement, () => void>();
+
+/** Reflow the existing top toolbar when its editor pane changes width. */
+export function updateToolbarLayout(toolbar: HTMLElement) {
+  toolbarLayouts.get(toolbar)?.();
+}
 
 const ERASER_BRUSH_NOTICE =
   "Clear formatting brush ON!\nClick the middle or right mouse button to switch the formatting brush off";
@@ -235,6 +240,7 @@ export const createFollowingbar = (app: App, settings: cMenuToolbarSettings) => 
 
   const editor = isSource(app) ? getActiveEditor(app) : null;
   if (!editor) {
+    closeToolbarPopups(cMenuToolbarModalBar);
     cMenuToolbarModalBar.style.visibility = "hidden";
     return;
   }
@@ -244,7 +250,10 @@ export const createFollowingbar = (app: App, settings: cMenuToolbarSettings) => 
   cMenuToolbarModalBar.addClass("cMenuToolbarFlex");
   cMenuToolbarModalBar.removeClass("cMenuToolbarGrid");
 
-  if (cMenuToolbarModalBar.style.visibility !== "visible") return;
+  if (cMenuToolbarModalBar.style.visibility !== "visible") {
+    closeToolbarPopups(cMenuToolbarModalBar);
+    return;
+  }
 
   const coords = getCoords(editor);
   const editorEl = (editor as Editor & EditorInternals).containerEl ?? getToolbarView(app)?.contentEl;
@@ -302,127 +311,162 @@ export function cMenuToolbarPopover(app: App, plugin: cMenuToolbarPlugin): void 
   setIconColor("change-background-color-icon", settings.cMenuBackgroundColor);
 }
 
+/** Close dropdowns without depending on CSS hover state or class-name order. */
+function closeSubmenus(root: ParentNode) {
+  root.querySelectorAll<HTMLElement>(".cMenuToolbar-submenu").forEach((panel) => { panel.hidden = true; });
+  root.querySelectorAll<HTMLElement>(".cMenuToolbar-submenu-trigger").forEach((trigger) =>
+    trigger.setAttribute("aria-expanded", "false"));
+}
+
+/** Also closes the overflow row (used when clicking away, closing a view or executing commands). */
+export function closeToolbarPopups(root: ParentNode) {
+  closeSubmenus(root);
+  root.querySelectorAll<HTMLElement>("#" + POPOVER_ID).forEach((panel) => { panel.hidden = true; });
+  root.querySelectorAll<HTMLElement>(".cMenuToolbar-more-trigger").forEach((trigger) =>
+    trigger.setAttribute("aria-expanded", "false"));
+}
+
+/** Keep the popup within the available editor/window width and open above the trigger if needed. */
+function positionSubmenu(panel: HTMLElement, trigger: HTMLElement, bounds: HTMLElement, preferAbove: boolean) {
+  const viewport = panel.ownerDocument.documentElement;
+  const rect = bounds.getBoundingClientRect();
+  const leftLimit = Math.max(4, rect.left + 4);
+  const rightLimit = Math.min(viewport.clientWidth - 4, rect.right - 4);
+  panel.style.maxWidth = Math.max(1, rightLimit - leftLimit) + "px";
+  panel.style.maxHeight = Math.max(1, viewport.clientHeight - 8) + "px";
+  panel.style.left = "0";
+  panel.classList.toggle("opens-above", preferAbove);
+  let popupRect = panel.getBoundingClientRect();
+  const triggerRect = trigger.getBoundingClientRect();
+  if (preferAbove && popupRect.top < 4 && viewport.clientHeight - triggerRect.bottom > triggerRect.top) {
+    panel.classList.remove("opens-above");
+  } else if (!preferAbove && popupRect.bottom > viewport.clientHeight - 4 && triggerRect.top > viewport.clientHeight - triggerRect.bottom) {
+    panel.classList.add("opens-above");
+  }
+  popupRect = panel.getBoundingClientRect();
+  const left = Math.max(leftLimit, Math.min(popupRect.left, rightLimit - popupRect.width));
+  panel.style.left = (left - popupRect.left) + "px";
+  const above = panel.classList.contains("opens-above");
+  panel.style.maxHeight = Math.max(1, above ? triggerRect.top - 8 : viewport.clientHeight - triggerRect.bottom - 8) + "px";
+}
+
 function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement) {
   const settings = plugin.settings;
-  const isTop = settings.positionStyle == "top";
-  let btnwidth = 0;
-  let leafwidth = 0;
-  let needsMoreButton = false;
+  const isTop = settings.positionStyle === "top";
+  const doc = viewEl.ownerDocument;
+  const cMenuToolbar = doc.createElement("div");
+  cMenuToolbar.id = TOOLBAR_ID;
+  cMenuToolbar.classList.add(
+    settings.aestheticStyle === "default" ? "cMenuToolbarDefaultAesthetic" :
+    settings.aestheticStyle === "tiny" ? "cMenuToolbarTinyAesthetic" : "cMenuToolbarGlassAesthetic"
+  );
+  cMenuToolbar.setAttribute("role", "toolbar");
+  cMenuToolbar.setAttribute("aria-label", "Editing toolbar");
 
-  const cMenuToolbar = createEl("div");
-  if (isTop) {
-    const topem = (Number(settings.cMenuBottomValue) - 4.25) * 5;
-    cMenuToolbar.setAttribute(
-      "style",
-      `position: relative; grid-template-columns: repeat(auto-fit, minmax(28px, 1fr));top: ${topem}px;`
-    );
-    cMenuToolbar.addClass("top");
-    if (settings.autohide) cMenuToolbar.addClass("autohide");
-  } else {
-    cMenuToolbar.setAttribute(
-      "style",
-      `left: calc(50% - calc(${cMenuToolbar.offsetWidth}px / 2)); bottom: ${Number(settings.cMenuBottomValue)}em; grid-template-columns: ${"1fr ".repeat(Number(settings.cMenuNumRows))}`
-    );
-  }
-  cMenuToolbar.setAttribute("id", TOOLBAR_ID);
-
-  // second-level popover bar
-  const PopoverMenu = createEl("div");
-  PopoverMenu.addClass("cMenuToolbarpopover");
-  PopoverMenu.addClass("cMenuToolbarTinyAesthetic");
-  PopoverMenu.setAttribute("id", POPOVER_ID);
-  PopoverMenu.style.visibility = "hidden";
-  PopoverMenu.style.height = "0";
-
-  if (settings.aestheticStyle == "default") {
-    cMenuToolbar.addClass("cMenuToolbarDefaultAesthetic");
-  } else if (settings.aestheticStyle == "tiny") {
-    cMenuToolbar.addClass("cMenuToolbarTinyAesthetic");
-  } else {
-    cMenuToolbar.addClass("cMenuToolbarGlassAesthetic");
-  }
-
+  let bounds: HTMLElement = doc.documentElement;
   if (isTop) {
     const markdownDom = viewEl.querySelector<HTMLElement>(".markdown-source-view");
     if (!markdownDom) return;
-    if (!viewEl.querySelector("#" + POPOVER_ID)) {
-      markdownDom.insertAdjacentElement("afterbegin", PopoverMenu);
-    }
-    markdownDom.insertAdjacentElement("afterbegin", cMenuToolbar);
-    leafwidth = markdownDom.offsetWidth;
-  } else if (settings.appendMethod == "body") {
-    activeDocument.body.appendChild(cMenuToolbar);
+    bounds = markdownDom;
+    cMenuToolbar.style.top = (settings.cMenuBottomValue - 4.25) * 5 + "px";
+    cMenuToolbar.classList.add("top");
+    if (settings.autohide) cMenuToolbar.classList.add("autohide");
+    markdownDom.prepend(cMenuToolbar);
   } else {
-    const workspaceRoot = activeDocument.body.querySelector(".mod-vertical.mod-root");
-    if (!workspaceRoot) return;
-    workspaceRoot.insertAdjacentElement("afterbegin", cMenuToolbar);
+    cMenuToolbar.style.bottom = settings.cMenuBottomValue + "em";
+    cMenuToolbar.style.gridTemplateColumns = `repeat(${settings.cMenuNumRows}, max-content)`;
+    if (settings.positionStyle === "following") cMenuToolbar.classList.add("cMenuToolbarFlex");
+    if (settings.appendMethod === "body") doc.body.appendChild(cMenuToolbar);
+    else {
+      const workspaceRoot = doc.body.querySelector<HTMLElement>(".mod-vertical.mod-root");
+      if (!workspaceRoot) return;
+      workspaceRoot.prepend(cMenuToolbar);
+      bounds = workspaceRoot;
+    }
   }
 
-  const cMenuToolbarPopoverBar = viewEl.querySelector<HTMLElement>("#" + POPOVER_ID);
-
-  /** After a command ran: the toolbar stays visible unless it is switched off or follows the cursor. */
-  const updateVisibility = () => {
-    const visible = settings.cMenuVisibility && settings.positionStyle != "following";
-    cMenuToolbar.style.visibility = visible ? "visible" : "hidden";
-  };
+  // Keep the editor's selection when clicking any toolbar control with a mouse.
+  cMenuToolbar.addEventListener("mousedown", (event) => {
+    if (event.button === 0) event.preventDefault();
+  });
 
   const runCommand = (id: string) => {
+    closeToolbarPopups(cMenuToolbar);
     app.commands.executeCommandById(id);
-    updateVisibility();
+    cMenuToolbar.style.visibility = settings.cMenuVisibility && settings.positionStyle !== "following" ? "visible" : "hidden";
   };
-
-  /** The bar a new button goes to: the popover bar once the toolbar is wider than the view. */
-  const nextContainer = (): HTMLElement => {
-    if (btnwidth >= leafwidth - BUTTON_WIDTH * 4 && leafwidth > 100 && cMenuToolbarPopoverBar) {
-      needsMoreButton = true;
-      return cMenuToolbarPopoverBar;
-    }
-    return cMenuToolbar;
-  };
-
-  /** Buttons of the first row of a floating toolbar show their tooltip above the button. */
   const tooltipOptions = (index: number): TooltipOptions | undefined =>
     !isTop && index < settings.cMenuNumRows ? { placement: "top" } : undefined;
 
-  const addSubmenuButton = (item: ToolbarCommand, index: number) => {
-    const button = new ButtonComponent(nextContainer());
-    button.setClass("cMenuToolbarCommandsubItem" + index);
-    if (index >= settings.cMenuNumRows) button.setClass("cMenuToolbarSecond");
-    renderIcon(button.buttonEl, item.icon);
-    btnwidth += BUTTON_WIDTH + 2;
-
-    const subCommands = item.SubmenuCommands ?? [];
-    if (subCommands.length == 0) return;
-    const submenu = createDiv("subitem");
-    for (const subitem of subCommands) {
-      const subButton = new ButtonComponent(submenu)
-        .setTooltip(getTooltip(app, subitem), tooltipOptions(index))
-        .setClass("menu-item")
-        .onClick(() => runCommand(subitem.id));
-      if (subitem.id == DIVIDER_ID) subButton.setClass("cMenuToolbar-Divider-Line");
-      renderIcon(subButton.buttonEl, subitem.icon);
-    }
-    button.buttonEl.insertAdjacentElement("afterbegin", submenu);
+  const createButton = (parent: HTMLElement, icon: string | undefined, label: string, index: number) => {
+    const button = new ButtonComponent(parent).setTooltip(label, tooltipOptions(index));
+    // ButtonComponent may have its own classes. Never rely on their order or replacement semantics.
+    button.buttonEl.classList.add("cMenuToolbar-button");
+    button.buttonEl.setAttribute("aria-label", label);
+    renderIcon(button.buttonEl, icon);
+    return button;
   };
 
-  /** A colour button: runs the command with the last colour and offers a palette as submenu. */
-  const addColorButton = (item: ToolbarCommand, isFontColor: boolean) => {
-    const button = new ButtonComponent(cMenuToolbar);
-    button
-      .setClass("cMenuToolbarCommandsubItem-font-color")
-      .setTooltip(isFontColor ? "Font Colors" : "Background color")
-      .onClick(() => runCommand(item.id));
-    renderIcon(button.buttonEl, item.icon);
-    btnwidth += BUTTON_WIDTH;
+  const makeGroup = () => {
+    const group = cMenuToolbar.createDiv("cMenuToolbar-group");
+    return group;
+  };
 
-    const submenu = createDiv("subitem");
+  const makeSubmenu = (group: HTMLElement, trigger: ButtonComponent, preferAbove: boolean) => {
+    const panel = group.createDiv("cMenuToolbar-submenu");
+    panel.hidden = true;
+    trigger.buttonEl.classList.add("cMenuToolbar-submenu-trigger");
+    trigger.buttonEl.setAttribute("aria-expanded", "false");
+    trigger.onClick(() => {
+      const wasHidden = panel.hidden;
+      closeSubmenus(cMenuToolbar);
+      if (wasHidden) {
+        panel.hidden = false;
+        trigger.buttonEl.setAttribute("aria-expanded", "true");
+        positionSubmenu(panel, trigger.buttonEl, bounds, preferAbove);
+      }
+    });
+    return panel;
+  };
+
+  const addDivider = (parent: HTMLElement) => {
+    const divider = parent.createDiv("cMenuToolbar-toolbar-divider");
+    divider.setAttribute("role", "separator");
+  };
+
+  const addSubmenuButton = (item: ToolbarCommand, index: number) => {
+    const group = makeGroup();
+    const button = createButton(group, item.icon, item.name, index);
+    const subCommands = item.SubmenuCommands ?? [];
+    if (subCommands.length === 0) {
+      button.setDisabled(true);
+      return;
+    }
+    button.buttonEl.classList.add("cMenuToolbar-has-submenu");
+    const submenu = makeSubmenu(group, button, !isTop);
+    for (const subitem of subCommands) {
+      if (subitem.id === DIVIDER_ID) addDivider(submenu);
+      else createButton(submenu, subitem.icon, getTooltip(app, subitem), index)
+        .onClick(() => runCommand(subitem.id));
+    }
+  };
+
+  /** Split colour control: the icon applies the last colour; the arrow opens the palette. */
+  const addColorButton = (item: ToolbarCommand, index: number, isFontColor: boolean) => {
+    const group = makeGroup();
+    createButton(group, item.icon, getTooltip(app, item), index).onClick(() => runCommand(item.id));
+    const toggle = createButton(group, "chevron-down", isFontColor ? "Font colours" : "Background colours", index);
+    toggle.buttonEl.classList.add("cMenuToolbar-color-arrow");
+    const submenu = makeSubmenu(group, toggle, !isTop);
+    submenu.classList.add("cMenuToolbar-color-submenu");
+
     const customColors = CUSTOM_COLOR_SLOTS
       .map((slot) => (isFontColor ? settings[`custom_fc${slot}`] : settings[`custom_bg${slot}`]))
-      // Font colours are written into a <font color> attribute, which has no alpha channel.
       .map((color) => (isFontColor && typeof color === "string" ? color.slice(0, 7) : color))
       .filter(isSafeColor);
 
     const onPick = (color: string) => {
+      closeToolbarPopups(cMenuToolbar);
       if (isFontColor) {
         settings.cMenuFontColor = color;
         setFontcolor(app, color);
@@ -432,71 +476,79 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
         setBackgroundcolor(app, color);
         setIconColor("change-background-color-icon", color);
       }
+      if (settings.positionStyle === "following") cMenuToolbar.style.visibility = "hidden";
       void plugin.saveSettings();
     };
 
     const wrapper = isFontColor
       ? buildColorPalette(submenu, "x-color-picker-table", FONT_COLOR_COLUMNS, fontColorRows(customColors), onPick)
       : buildColorPalette(submenu, "x-backgroundcolor-picker-table", BACKGROUND_COLOR_COLUMNS, backgroundColorRows(customColors), onPick);
-    button.buttonEl.insertAdjacentElement("afterbegin", submenu);
-
-    new ButtonComponent(wrapper)
-      .setIcon("paintbrush")
-      .setTooltip("Format Brush")
-      .onClick((event) => {
-        // Do not let the click reach the colour button, which would apply the colour as well.
-        event.stopPropagation();
-        quiteFormatbrushes(plugin);
-        if (isFontColor) plugin.EN_FontColor_Format_Brush = true;
-        else plugin.EN_BG_Format_Brush = true;
-        plugin.Temp_Notice = new Notice(
-          isFontColor ? "Font colour formatting brush ON!" : "Background colour formatting brush ON!",
-          0
-        );
-      });
-    new ButtonComponent(wrapper)
-      .setIcon("palette")
-      .setTooltip(isFontColor ? "Custom font colours" : "Custom background colours")
-      .onClick((event) => {
-        event.stopPropagation();
+    createButton(wrapper, "paintbrush", "Format Brush", index).onClick(() => {
+      closeToolbarPopups(cMenuToolbar);
+      quiteFormatbrushes(plugin);
+      if (isFontColor) plugin.EN_FontColor_Format_Brush = true;
+      else plugin.EN_BG_Format_Brush = true;
+      plugin.Temp_Notice = new Notice(
+        isFontColor ? "Font colour formatting brush ON!" : "Background colour formatting brush ON!",
+        0
+      );
+    });
+    createButton(wrapper, "palette", isFontColor ? "Custom font colours" : "Custom background colours", index)
+      .onClick(() => {
+        closeToolbarPopups(cMenuToolbar);
         openColorSettings(app, plugin, isFontColor ? "custom_font" : "custom_bg");
       });
   };
 
-  const addCommandButton = (item: ToolbarCommand, index: number) => {
-    const button = new ButtonComponent(nextContainer());
-    button.setTooltip(getTooltip(app, item), tooltipOptions(index)).onClick(() => runCommand(item.id));
-    button.setClass("cMenuToolbarCommandItem");
-    if (index >= settings.cMenuNumRows) button.setClass("cMenuToolbarSecond");
-    if (item.id == DIVIDER_ID) button.setClass("cMenuToolbar-Divider-Line");
-    renderIcon(button.buttonEl, item.icon);
-    btnwidth += BUTTON_WIDTH;
-  };
-
   settings.menuCommands.forEach((item, index) => {
     if (item.SubmenuCommands) addSubmenuButton(item, index);
-    else if (item.id == FONT_COLOR_COMMAND_ID) addColorButton(item, true);
-    else if (item.id == BACKGROUND_COLOR_COMMAND_ID) addColorButton(item, false);
-    else addCommandButton(item, index);
+    else if (item.id === FONT_COLOR_COMMAND_ID) addColorButton(item, index, true);
+    else if (item.id === BACKGROUND_COLOR_COMMAND_ID) addColorButton(item, index, false);
+    else if (item.id === DIVIDER_ID) addDivider(cMenuToolbar);
+    else createButton(cMenuToolbar, item.icon, getTooltip(app, item), index)
+      .onClick(() => runCommand(item.id));
   });
 
-  if (needsMoreButton && cMenuToolbarPopoverBar) {
-    const cMoreMenu = cMenuToolbar.createEl("span");
-    cMoreMenu.addClass("more-menu");
-    const morebutton = new ButtonComponent(cMoreMenu);
-    morebutton
-      .setClass("cMenuToolbarCommandItem")
-      .setTooltip("More")
-      .onClick(() => {
-        const hidden = cMenuToolbarPopoverBar.style.visibility == "hidden";
-        cMenuToolbarPopoverBar.style.visibility = hidden ? "visible" : "hidden";
-        cMenuToolbarPopoverBar.style.height = hidden ? "32px" : "0";
-      });
-    renderIcon(morebutton.buttonEl, MORE_ICON);
-  }
+  if (isTop) {
+    const items = Array.from(cMenuToolbar.children) as HTMLElement[];
+    const more = createButton(cMenuToolbar, MORE_ICON, "More", 0);
+    more.buttonEl.classList.add("cMenuToolbar-more-trigger");
+    more.buttonEl.setAttribute("aria-expanded", "false");
+    const overflow = cMenuToolbar.createDiv();
+    overflow.id = POPOVER_ID;
+    overflow.hidden = true;
+    more.onClick(() => {
+      const wasHidden = overflow.hidden;
+      closeToolbarPopups(cMenuToolbar);
+      overflow.hidden = !wasHidden;
+      more.buttonEl.setAttribute("aria-expanded", String(wasHidden));
+    });
 
-  if (Math.abs(settings.cMenuWidth - btnwidth) > 30) {
-    settings.cMenuWidth = btnwidth;
-    window.setTimeout(() => { void plugin.saveSettings(); }, 100);
+    // Use measured item widths, including split colour controls and dividers.
+    // The overflow panel is out of flow, so it never expands the primary row.
+    let lastWidth = -1;
+    const layout = () => {
+      if (cMenuToolbar.clientWidth === lastWidth || cMenuToolbar.clientWidth === 0) return;
+      lastWidth = cMenuToolbar.clientWidth;
+      closeToolbarPopups(cMenuToolbar);
+      for (const item of items) cMenuToolbar.insertBefore(item, more.buttonEl);
+      more.buttonEl.hidden = true;
+      const style = doc.defaultView!.getComputedStyle(cMenuToolbar);
+      const gap = parseFloat(style.columnGap) || 0;
+      const available = cMenuToolbar.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+      const widths = items.map((item) => item.getBoundingClientRect().width + gap);
+      const total = widths.reduce((sum, width) => sum + width, 0);
+      if (total - gap <= available) return;
+      more.buttonEl.hidden = false;
+      const reserve = more.buttonEl.getBoundingClientRect().width + gap;
+      let used = 0;
+      let split = 0;
+      while (split < items.length && used + widths[split] + reserve - gap <= available) {
+        used += widths[split++];
+      }
+      for (const item of items.slice(split)) overflow.appendChild(item);
+    };
+    toolbarLayouts.set(cMenuToolbar, layout);
+    layout();
   }
 }

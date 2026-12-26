@@ -84,7 +84,18 @@ export function sanitizeSvg(markup: string): SVGSVGElement | null {
     return to;
   };
 
-  return copy(source) as SVGSVGElement | null;
+  const svg = copy(source) as SVGSVGElement | null;
+  // Older stock/custom icons use a fixed pixel canvas rather than a viewBox.
+  // Preserve their proportions when a toolbar style scales the icon down.
+  if (svg && !svg.hasAttribute("viewBox")) {
+    const width = svg.getAttribute("width") ?? "";
+    const height = svg.getAttribute("height") ?? "";
+    if (/^\d+(?:\.\d+)?$/.test(width) && /^\d+(?:\.\d+)?$/.test(height)
+        && Number(width) > 0 && Number(height) > 0) {
+      svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    }
+  }
+  return svg;
 }
 
 /**

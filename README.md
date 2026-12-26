@@ -27,7 +27,9 @@ Everything that was added upstream after 2.4.16 is intentionally not part of thi
 - Three looks: default, tiny, glass. Optional auto-hide for the top toolbar.
 - Any Obsidian command can be added to the toolbar; commands can be renamed, reordered with move buttons, grouped
   in submenus, separated by dividers and given another icon (built-in icons or your own SVG).
-- Font colour and background colour palettes with five custom colours each, and "format brushes" that apply a
+- Click a grouped command to open its compact submenu. Click outside, press Escape or choose a command to close it.
+- Font colour and background colour palettes (click the arrow; click the main colour icon to reuse the last colour)
+  with five custom colours each, and "format brushes" that apply a
   colour (or clear the formatting) on every new selection until switched off with the middle or right mouse button.
 - A status bar button (desktop and tablets; phones have no status bar) to show/hide the toolbar, add a command,
   refresh the toolbar and adjust its position.
@@ -88,6 +90,19 @@ npm run build
 ```
 
 `npm run build` compiles the TypeScript sources with `tsc` and bundles them with rollup into `main.js`.
+
+### Toolbar regression test
+
+With Chromium installed locally, run:
+
+```sh
+npm run test:toolbar
+```
+
+Set `CHROME_BIN` to your Chromium/Chrome executable if it is not named `chromium`.
+The test runs the compiled toolbar and its stylesheet in a headless browser with a minimal mocked Obsidian API.
+It checks all three styles, submenu and colour palette interaction, the overflow row, and fixed/following positioning
+without adding a dependency to the plugin or requiring an Obsidian vault. It does not replace testing inside Obsidian.
 
 ## Credits and licence
 
