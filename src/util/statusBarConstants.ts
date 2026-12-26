@@ -15,9 +15,8 @@ export const setBottomValue = (settings: cMenuToolbarSettings) => {
     cMenuToolbarModalBar.style.visibility = "hidden";
   }
   if (settings.positionStyle == "fixed") {
-    cMenuToolbarModalBar.setAttribute(
-      "style",
-      `left: calc(50% - calc(${cMenuToolbarModalBar.offsetWidth}px / 2)); bottom: ${Number(settings.cMenuBottomValue)}em; grid-template-columns: ${"1fr ".repeat(Number(settings.cMenuNumRows))}`
-    );
+    cMenuToolbarModalBar.style.left = `calc(50% - ${cMenuToolbarModalBar.offsetWidth / 2}px)`;
+    cMenuToolbarModalBar.style.bottom = `${settings.cMenuBottomValue}em`;
+    cMenuToolbarModalBar.style.gridTemplateColumns = `repeat(${settings.cMenuNumRows}, max-content)`;
   }
 };

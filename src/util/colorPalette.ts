@@ -71,11 +71,15 @@ export function buildColorPalette(
     for (const color of row.colors ?? []) {
       const td = tr.createEl("td");
       td.style.backgroundColor = color;
-      td.createSpan();
-      td.addEventListener("click", (event) => {
-        // Do not let the click reach the colour button, which would run the colour command again.
-        event.stopPropagation();
-        onPick(color);
+      td.setAttribute("role", "button");
+      td.setAttribute("aria-label", color);
+      td.tabIndex = 0;
+      td.addEventListener("click", () => onPick(color));
+      td.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          onPick(color);
+        }
       });
     }
   }

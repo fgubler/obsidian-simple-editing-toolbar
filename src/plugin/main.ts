@@ -1,4 +1,4 @@
-import { Editor, ItemView, Menu, Notice, Platform, Plugin, setIcon } from "obsidian";
+import { Editor, Menu, Notice, Platform, Plugin, setIcon } from "obsidian";
 import { getActiveEditor, getToolbarView, getWorkspaceDocuments, wait } from "../util/util";
 import { CommandPicker, openSlider } from "../modals/suggesterModals";
 import { cMenuToolbarSettingTab } from "../settings/settingsTab";
@@ -13,7 +13,8 @@ import {
   createFollowingbar,
   setFormateraser,
   isExistoolbar,
-  resetToolbar,
+  updateToolbarLayout,
+  closeToolbarPopups,
 } from "../modals/cMenuToolbarModal";
 import { buildSettings, cMenuToolbarSettings } from "../settings/settingsData";
 import addIcons, { removeIcons } from "../icons/customIcons";
@@ -124,7 +125,6 @@ export default class cMenuToolbarPlugin extends Plugin {
   /** The notice that is shown while a format brush is on. */
   Temp_Notice: Notice | null = null;
 
-  private Leaf_Width = 0;
   private unloaded = false;
 
   async onload(): Promise<void> {
@@ -192,14 +192,23 @@ export default class cMenuToolbarPlugin extends Plugin {
   private hideFollowingToolbar() {
     if (this.settings.positionStyle !== "following") return;
     const toolbar = isExistoolbar(this.app, this.settings);
-    if (toolbar) toolbar.style.visibility = "hidden";
+    if (toolbar) {
+      closeToolbarPopups(toolbar);
+      toolbar.style.visibility = "hidden";
+    }
   }
 
   /** Registers the DOM events of one window (the main window or a pop-out window). */
   init_evt(container: Document) {
+    const inToolbar = (target: EventTarget | null) =>
+      (target as Element | null)?.closest?.("#cMenuToolbarModalBar") != null;
+    this.registerDomEvent(container, "pointerdown", (e: PointerEvent) => {
+      if (!inToolbar(e.target)) closeToolbarPopups(container);
+    });
     this.registerDomEvent(container, "mouseup", (e: MouseEvent) => {
       // middle or right mouse button switches the format brushes off
       if (e.button && this.isBrushActive()) quiteFormatbrushes(this);
+      if (inToolbar(e.target)) return;
 
       if (!getToolbarView(this.app)) return;
       const editor = getActiveEditor(this.app);
@@ -225,10 +234,13 @@ export default class cMenuToolbarPlugin extends Plugin {
     });
 
     this.registerDomEvent(container, "keydown", (e: KeyboardEvent) => {
-      if (!e.shiftKey) this.hideFollowingToolbar();
+      if (e.key === "Escape") closeToolbarPopups(container);
+      if (!e.shiftKey && !inToolbar(e.target)) this.hideFollowingToolbar();
     });
 
-    this.registerDomEvent(container, "wheel", () => this.hideFollowingToolbar());
+    this.registerDomEvent(container, "wheel", (e: WheelEvent) => {
+      if (!inToolbar(e.target)) this.hideFollowingToolbar();
+    });
   }
 
   generateCommands() {
@@ -442,10 +454,12 @@ export default class cMenuToolbarPlugin extends Plugin {
   }
 
   handlecMenuToolbar = () => {
+    getWorkspaceDocuments(this.app).forEach(closeToolbarPopups);
     if (!this.settings.cMenuVisibility) return;
     const toolbar = isExistoolbar(this.app, this.settings);
     if (toolbar) {
       toolbar.style.visibility = this.settings.positionStyle != "following" ? "visible" : "hidden";
+      updateToolbarLayout(toolbar);
     } else {
       window.setTimeout(() => {
         if (!this.unloaded) cMenuToolbarPopover(this.app, this);
@@ -458,9 +472,13 @@ export default class cMenuToolbarPlugin extends Plugin {
     const toolbar = isExistoolbar(this.app, this.settings);
     if (!isSource(this.app)) {
       // no source mode
-      if (toolbar) toolbar.style.visibility = "hidden";
+      if (toolbar) {
+        closeToolbarPopups(toolbar);
+        toolbar.style.visibility = "hidden";
+      }
     } else if (toolbar) {
       toolbar.style.visibility = this.settings.positionStyle == "following" ? "hidden" : "visible";
+      updateToolbarLayout(toolbar);
     } else {
       window.setTimeout(() => {
         if (!this.unloaded) cMenuToolbarPopover(this.app, this);
@@ -472,19 +490,8 @@ export default class cMenuToolbarPlugin extends Plugin {
     if (!this.settings.cMenuVisibility || this.settings.positionStyle != "top") return;
     if (!isSource(this.app)) return;
 
-    const leafwidth = this.app.workspace.getActiveViewOfType(ItemView)?.containerEl.offsetWidth ?? 0;
-    if (leafwidth <= 0 || this.Leaf_Width == leafwidth) return;
-    this.Leaf_Width = leafwidth;
-
-    const toolbarWidth = this.settings.cMenuWidth;
-    if (!toolbarWidth) return;
-    // The toolbar still fits with some space to spare: nothing to do.
-    if (leafwidth - toolbarWidth < 78 && leafwidth > toolbarWidth) return;
-    window.setTimeout(() => {
-      if (this.unloaded) return;
-      resetToolbar();
-      cMenuToolbarPopover(this.app, this);
-    }, 200);
+    const toolbar = isExistoolbar(this.app, this.settings);
+    if (toolbar) updateToolbarLayout(toolbar);
   };
 
   async loadSettings() {
