@@ -7,7 +7,7 @@ formatting buttons above (or next to) the editor, so that Markdown formatting do
 
 This is a reduced fork of [Editing Toolbar](https://github.com/PKM-er/obsidian-editing-toolbar) by Cuman, frozen at
 its release **2.4.16** (which in turn is based on [cMenu](https://github.com/chetachiezikeuzor/cMenu-Plugin)).
-Everything that was added upstream after 2.4.16 is intentionally not part of this plugin.
+Later upstream features are intentionally excluded, except for the independently implemented standalone Format Brush.
 
 ## What is different from upstream
 
@@ -28,6 +28,9 @@ Everything that was added upstream after 2.4.16 is intentionally not part of thi
 - Any Obsidian command can be added to the toolbar; commands can be renamed, reordered with move buttons, grouped
   in submenus, separated by dividers and given another icon (built-in icons or your own SVG).
 - Click a grouped command to open its compact submenu. Click outside, press Escape or choose a command to close it.
+- **Format Brush:** copy the formatting from selected text (or from the format around the cursor), then select
+  other text to apply it repeatedly. Click the paintbrush again, press Escape, or use the middle/right mouse
+  button to stop. With no detectable source format, the brush uses the last supported toolbar formatting action.
 - Font colour and background colour palettes (click the arrow; click the main colour icon to reuse the last colour)
   with five custom colours each, and "format brushes" that apply a
   colour (or clear the formatting) on every new selection until switched off with the middle or right mouse button.
@@ -45,6 +48,7 @@ Everything that was added upstream after 2.4.16 is intentionally not part of thi
 | Toggle left / right / center / justify | Wraps the selection in `<p align="...">` or `<center>` |
 | Toggle codeblock, Toggle hrline | Inserts a fenced code block or a `---` divider |
 | Change font color, Change background color | Wraps the selection in `<font color>` / `<span style="background:...">` |
+| Format Brush | Copies a recognised format (e.g. bold, italic, highlight, colour, heading or list) without copying the source text |
 | Format Eraser | Removes Markdown/HTML formatting from the selection |
 | indent / unindent list, undo, redo, copy, cut, paste | Editor actions as toolbar buttons |
 | Fullscreen focus mode (`Ctrl/Cmd+Shift+F11`) | Shows the editor area in fullscreen |
@@ -59,6 +63,8 @@ variants that return the focus to the editor.
 
 - No telemetry, no update checks, no remote assets.
 - The clipboard is only read or written when you run the copy, cut or paste command.
+- The Format Brush uses a local, allow-listed formatting descriptor in memory; it does not copy text to the
+  clipboard, store note contents or replay arbitrary commands. It applies one recognised format at a time.
 - Settings are stored only in the plugin's `data.json` inside your vault.
 - A few undocumented Obsidian internals are used because no public API exists for them: running and listing
   commands, reading the hotkey of a toolbar command for its tooltip, opening the plugin's settings tab, cursor
@@ -91,6 +97,34 @@ npm run build
 
 `npm run build` compiles the TypeScript sources with `tsc` and bundles them with rollup into `main.js`.
 
+### Development mode
+
+For live development, clone the repository directly into your test vault's
+`.obsidian/plugins/simple-editing-toolbar/` directory, just like other Obsidian plugins.
+Install the pinned dependencies and run:
+
+```sh
+npm ci --ignore-scripts
+npm run dev
+```
+
+Rollup's native watch mode builds `main.js` immediately and rebuilds it when the TypeScript
+sources, TypeScript configuration, stylesheet or manifest change. No separate watcher or copying
+script is needed. Compilation errors leave the previous bundle intact; fix the error to continue.
+Stop watching with Ctrl+C.
+
+Enable the plugin in Obsidian. If you already use a development hot-reload mechanism, it can pick up the generated
+files; otherwise reload the plugin (disable and re-enable it) or reload Obsidian after a successful build.
+The watcher itself does not install or require a hot-reload plugin. If you develop outside the vault,
+copy the installation files manually after building.
+
+### Why Rollup?
+
+TypeScript emits separate JavaScript modules; Rollup combines them into the single CommonJS `main.js` used by Obsidian.
+It is a build-time tool only, leaving the Obsidian-provided API as the sole runtime import. Keeping the bundler lets us
+retain the modular TypeScript sources, the three-file installation and a readable, unminified build.
+
+
 ### Toolbar regression test
 
 With Chromium installed locally, run:
@@ -101,7 +135,8 @@ npm run test:toolbar
 
 Set `CHROME_BIN` to your Chromium/Chrome executable if it is not named `chromium`.
 The test runs the compiled toolbar and its stylesheet in a headless browser with a minimal mocked Obsidian API.
-It checks all three styles, submenu and colour palette interaction, the overflow row, and fixed/following positioning
+It checks all three styles, submenu and colour palette interaction, the overflow row, fixed/following positioning,
+and Format Brush selection, application, cancellation and migration
 without adding a dependency to the plugin or requiring an Obsidian vault. It does not replace testing inside Obsidian.
 
 ## Credits and licence

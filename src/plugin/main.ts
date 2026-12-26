@@ -17,6 +17,7 @@ import {
   closeToolbarPopups,
 } from "../modals/cMenuToolbarModal";
 import { buildSettings, cMenuToolbarSettings } from "../settings/settingsData";
+import { applyBrushFormat, BrushFormat, brushFormatForCommand, brushFormatName, detectBrushFormat } from "../util/formatBrush";
 import addIcons, { removeIcons } from "../icons/customIcons";
 import { setMenuVisibility } from "../util/statusBarConstants";
 import { fullscreenMode, workplacefullscreenMode } from "../util/fullscreen";
@@ -125,6 +126,11 @@ export default class cMenuToolbarPlugin extends Plugin {
   /** The notice that is shown while a format brush is on. */
   Temp_Notice: Notice | null = null;
 
+  /** Only an allow-listed formatting descriptor is remembered in memory. */
+  formatBrush: BrushFormat | null = null;
+  private lastBrushFormat: BrushFormat | null = null;
+  private formatBrushEditor: Editor | null = null;
+
   private unloaded = false;
 
   async onload(): Promise<void> {
@@ -174,7 +180,10 @@ export default class cMenuToolbarPlugin extends Plugin {
   async toggleVisibility(): Promise<void> {
     this.settings.cMenuVisibility = !this.settings.cMenuVisibility;
     if (this.settings.cMenuVisibility) this.scheduleRefresh();
-    else setMenuVisibility(false);
+    else {
+      quiteFormatbrushes(this);
+      setMenuVisibility(false);
+    }
     selfDestruct(this.app);
     await this.saveSettings();
   }
@@ -186,7 +195,53 @@ export default class cMenuToolbarPlugin extends Plugin {
   }
 
   private isBrushActive(): boolean {
-    return this.EN_FontColor_Format_Brush || this.EN_BG_Format_Brush || this.EN_Text_Format_Brush;
+    return this.EN_FontColor_Format_Brush || this.EN_BG_Format_Brush || this.EN_Text_Format_Brush || this.formatBrush !== null;
+  }
+
+  rememberBrushFormat(commandId: string) {
+    const format = brushFormatForCommand(commandId, this.settings.cMenuFontColor, this.settings.cMenuBackgroundColor);
+    if (format) this.lastBrushFormat = format;
+  }
+
+  private syncBrushIndicator() {
+    getWorkspaceDocuments(this.app).forEach((doc) => {
+      doc.body.classList.toggle("cMenuToolbar-format-brush-active", this.formatBrush !== null);
+      doc.querySelectorAll(".cMenuToolbar-format-brush").forEach((button) =>
+        button.setAttribute("aria-pressed", String(this.formatBrush !== null)));
+    });
+  }
+
+  /** Called by the existing shared brush cancellation path. */
+  clearFormatBrush() {
+    this.formatBrush = null;
+    this.formatBrushEditor = null;
+    this.syncBrushIndicator();
+  }
+
+  toggleFormatBrush() {
+    if (this.formatBrush) {
+      quiteFormatbrushes(this);
+      return;
+    }
+    const editor = getActiveEditor(this.app);
+    if (!editor || !isSource(this.app)) {
+      new Notice("Open a note for editing to use the Format Brush.");
+      return;
+    }
+    const format = detectBrushFormat(editor) ?? this.lastBrushFormat;
+    if (!format) {
+      new Notice("Select formatted text, place the cursor in it, or use a formatting button first.");
+      return;
+    }
+    quiteFormatbrushes(this);
+    this.formatBrush = format;
+    this.lastBrushFormat = format;
+    this.formatBrushEditor = editor;
+    this.syncBrushIndicator();
+    this.Temp_Notice = new Notice(
+      `Format Brush ON — ${brushFormatName(format)}. Select text to apply. Click the brush again, press Escape, or use the middle/right mouse button to stop.`,
+      0
+    );
   }
 
   private hideFollowingToolbar() {
@@ -207,12 +262,23 @@ export default class cMenuToolbarPlugin extends Plugin {
     });
     this.registerDomEvent(container, "mouseup", (e: MouseEvent) => {
       // middle or right mouse button switches the format brushes off
-      if (e.button && this.isBrushActive()) quiteFormatbrushes(this);
+      if (e.button) {
+        if (this.isBrushActive()) quiteFormatbrushes(this);
+        return;
+      }
       if (inToolbar(e.target)) return;
 
-      if (!getToolbarView(this.app)) return;
+      const view = getToolbarView(this.app);
       const editor = getActiveEditor(this.app);
-      if (!editor) return;
+      if (!view || !editor) {
+        if (this.isBrushActive()) quiteFormatbrushes(this);
+        return;
+      }
+      if (this.formatBrush && (editor !== this.formatBrushEditor || !isSource(this.app) ||
+          !view.containerEl.contains(e.target as Node | null))) {
+        quiteFormatbrushes(this);
+        return;
+      }
 
       if (!editor.hasFocus()) {
         if (this.isBrushActive()) quiteFormatbrushes(this);
@@ -222,7 +288,10 @@ export default class cMenuToolbarPlugin extends Plugin {
         this.hideFollowingToolbar();
         return;
       }
-      if (this.EN_FontColor_Format_Brush) {
+      if (this.formatBrush) {
+        applyBrushFormat(editor, this.formatBrush);
+        this.hideFollowingToolbar();
+      } else if (this.EN_FontColor_Format_Brush) {
         setFontcolor(this.app, this.settings.cMenuFontColor);
       } else if (this.EN_BG_Format_Brush) {
         setBackgroundcolor(this.app, this.settings.cMenuBackgroundColor);
@@ -234,7 +303,10 @@ export default class cMenuToolbarPlugin extends Plugin {
     });
 
     this.registerDomEvent(container, "keydown", (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeToolbarPopups(container);
+      if (e.key === "Escape") {
+        closeToolbarPopups(container);
+        if (this.isBrushActive()) quiteFormatbrushes(this);
+      }
       if (!e.shiftKey && !inToolbar(e.target)) this.hideFollowingToolbar();
     });
 
@@ -257,6 +329,12 @@ export default class cMenuToolbarPlugin extends Plugin {
       name: "Hide/show ",
       icon: "cMenuToolbar",
       callback: () => this.toggleVisibility(),
+    });
+    this.addCommand({
+      id: "toggle-format-brush",
+      name: "Format Brush",
+      icon: "paintbrush",
+      callback: () => this.toggleFormatBrush(),
     });
     this.addCommand({
       id: "format-eraser",
@@ -454,6 +532,7 @@ export default class cMenuToolbarPlugin extends Plugin {
   }
 
   handlecMenuToolbar = () => {
+    if (this.formatBrush && getActiveEditor(this.app) !== this.formatBrushEditor) quiteFormatbrushes(this);
     getWorkspaceDocuments(this.app).forEach(closeToolbarPopups);
     if (!this.settings.cMenuVisibility) return;
     const toolbar = isExistoolbar(this.app, this.settings);
@@ -471,6 +550,7 @@ export default class cMenuToolbarPlugin extends Plugin {
     if (!this.settings.cMenuVisibility) return;
     const toolbar = isExistoolbar(this.app, this.settings);
     if (!isSource(this.app)) {
+      if (this.formatBrush) quiteFormatbrushes(this);
       // no source mode
       if (toolbar) {
         closeToolbarPopups(toolbar);

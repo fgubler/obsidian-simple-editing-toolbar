@@ -88,6 +88,17 @@
   color: var(--text-normal);
 }
 
+/* A pressed brush is visible even when the pointer moves back into the note. */
+#cMenuToolbarModalBar .cMenuToolbar-format-brush[aria-pressed="true"] {
+  background-color: var(--background-modifier-hover);
+  color: var(--text-accent, var(--interactive-accent));
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+body.cMenuToolbar-format-brush-active .markdown-source-view .cm-content {
+  cursor: crosshair;
+}
+
 #cMenuToolbarModalBar .cMenuToolbar-button:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;

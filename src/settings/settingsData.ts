@@ -11,6 +11,7 @@ const LEGACY_COMMAND_PREFIX = "editing-toolbar:";
 
 export const DIVIDER_ID = "cMenuToolbar-Divider-Line";
 export const FONT_COLOR_COMMAND_ID = COMMAND_PREFIX + "change-font-color";
+export const FORMAT_BRUSH_COMMAND_ID = COMMAND_PREFIX + "toggle-format-brush";
 export const BACKGROUND_COLOR_COMMAND_ID = COMMAND_PREFIX + "change-background-color";
 
 /** An entry of the toolbar: a command, a divider or a submenu. Only these fields are stored. */
@@ -34,6 +35,8 @@ export interface cMenuToolbarSettings extends Record<CustomBackgroundKey | Custo
   aestheticStyle: string;
   positionStyle: string;
   menuCommands: ToolbarCommand[];
+  /** One-time addition to older saved toolbars; do not re-add after user deletion. */
+  formatBrushAdded: boolean;
   appendMethod: string;
   cMenuVisibility: boolean;
   cMenuBottomValue: number;
@@ -97,11 +100,27 @@ export function buildSettings(stored: unknown): cMenuToolbarSettings {
     settings[`custom_bg${slot}`] = color(data[`custom_bg${slot}`], settings[`custom_bg${slot}`]);
     settings[`custom_fc${slot}`] = color(data[`custom_fc${slot}`], settings[`custom_fc${slot}`]);
   }
-  if (Array.isArray(data.menuCommands)) settings.menuCommands = cleanCommands(data.menuCommands, true);
+  if (Array.isArray(data.menuCommands)) {
+    settings.menuCommands = cleanCommands(data.menuCommands, true);
+    if (data.formatBrushAdded !== true && settings.menuCommands.length > 0 &&
+        !settings.menuCommands.some((command) => command.id === FORMAT_BRUSH_COMMAND_ID ||
+          command.SubmenuCommands?.some((sub) => sub.id === FORMAT_BRUSH_COMMAND_ID))) {
+      const eraser = settings.menuCommands.findIndex((command) => command.id === COMMAND_PREFIX + "format-eraser");
+      const index = eraser >= 0 ? eraser : Math.min(2, settings.menuCommands.length);
+      settings.menuCommands.splice(index, 0, structuredClone(FORMAT_BRUSH_COMMAND));
+    }
+  }
   return settings;
 }
 
+const FORMAT_BRUSH_COMMAND: ToolbarCommand = {
+  id: FORMAT_BRUSH_COMMAND_ID,
+  name: "Format Brush",
+  icon: "paintbrush",
+};
+
 export const DEFAULT_SETTINGS: cMenuToolbarSettings = {
+    "formatBrushAdded": true,
     "aestheticStyle": "default",
     "positionStyle": "top",
     "menuCommands": [
@@ -115,6 +134,7 @@ export const DEFAULT_SETTINGS: cMenuToolbarSettings = {
         "name": "redo editor",
         "icon": "redo-glyph"
       },
+      FORMAT_BRUSH_COMMAND,
       {
         "id": "simple-editing-toolbar:format-eraser",
         "name": "Clear text formatting",

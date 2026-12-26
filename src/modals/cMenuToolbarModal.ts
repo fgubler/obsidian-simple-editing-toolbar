@@ -15,6 +15,7 @@ import {
   CUSTOM_COLOR_SLOTS,
   DIVIDER_ID,
   FONT_COLOR_COMMAND_ID,
+  FORMAT_BRUSH_COMMAND_ID,
   ToolbarCommand,
   cMenuToolbarSettings,
 } from "../settings/settingsData";
@@ -178,6 +179,7 @@ export function quiteFormatbrushes(plugin: cMenuToolbarPlugin) {
   plugin.EN_BG_Format_Brush = false;
   plugin.EN_FontColor_Format_Brush = false;
   plugin.EN_Text_Format_Brush = false;
+  plugin.clearFormatBrush();
 }
 
 export function setHeader(app: App, _str: string) {
@@ -392,17 +394,21 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
 
   const runCommand = (id: string) => {
     closeToolbarPopups(cMenuToolbar);
-    app.commands.executeCommandById(id);
+    if (app.commands.executeCommandById(id)) plugin.rememberBrushFormat(id);
     cMenuToolbar.style.visibility = settings.cMenuVisibility && settings.positionStyle !== "following" ? "visible" : "hidden";
   };
   const tooltipOptions = (index: number): TooltipOptions | undefined =>
     !isTop && index < settings.cMenuNumRows ? { placement: "top" } : undefined;
 
-  const createButton = (parent: HTMLElement, icon: string | undefined, label: string, index: number) => {
+  const createButton = (parent: HTMLElement, icon: string | undefined, label: string, index: number, commandId?: string) => {
     const button = new ButtonComponent(parent).setTooltip(label, tooltipOptions(index));
     // ButtonComponent may have its own classes. Never rely on their order or replacement semantics.
     button.buttonEl.classList.add("cMenuToolbar-button");
     button.buttonEl.setAttribute("aria-label", label);
+    if (commandId === FORMAT_BRUSH_COMMAND_ID) {
+      button.buttonEl.classList.add("cMenuToolbar-format-brush");
+      button.buttonEl.setAttribute("aria-pressed", String(plugin.formatBrush !== null));
+    }
     renderIcon(button.buttonEl, icon);
     return button;
   };
@@ -446,7 +452,7 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
     const submenu = makeSubmenu(group, button, !isTop);
     for (const subitem of subCommands) {
       if (subitem.id === DIVIDER_ID) addDivider(submenu);
-      else createButton(submenu, subitem.icon, getTooltip(app, subitem), index)
+      else createButton(submenu, subitem.icon, getTooltip(app, subitem), index, subitem.id)
         .onClick(() => runCommand(subitem.id));
     }
   };
@@ -476,6 +482,7 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
         setBackgroundcolor(app, color);
         setIconColor("change-background-color-icon", color);
       }
+      plugin.rememberBrushFormat(item.id);
       if (settings.positionStyle === "following") cMenuToolbar.style.visibility = "hidden";
       void plugin.saveSettings();
     };
@@ -505,7 +512,7 @@ function generateMenu(app: App, plugin: cMenuToolbarPlugin, viewEl: HTMLElement)
     else if (item.id === FONT_COLOR_COMMAND_ID) addColorButton(item, index, true);
     else if (item.id === BACKGROUND_COLOR_COMMAND_ID) addColorButton(item, index, false);
     else if (item.id === DIVIDER_ID) addDivider(cMenuToolbar);
-    else createButton(cMenuToolbar, item.icon, getTooltip(app, item), index)
+    else createButton(cMenuToolbar, item.icon, getTooltip(app, item), index, item.id)
       .onClick(() => runCommand(item.id));
   });
 

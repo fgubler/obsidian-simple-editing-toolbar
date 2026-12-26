@@ -1,6 +1,8 @@
 import Plugin from "../.build/plugin/main.js";
 import { cMenuToolbarPopover, resetToolbar, updateToolbarLayout, createFollowingbar } from "../.build/modals/cMenuToolbarModal.js";
-import { buildSettings } from "../.build/settings/settingsData.js";
+import { buildSettings, DEFAULT_SETTINGS, FORMAT_BRUSH_COMMAND_ID } from "../.build/settings/settingsData.js";
+
+import { applyBrushFormat, detectBrushFormat, brushFormatForCommand } from "../.build/util/formatBrush.js";
 
 let passed = 0;
 const check = (condition, message) => {
@@ -35,12 +37,22 @@ window.activeDocument = document;
 
 const view = { containerEl: q("#view"), contentEl: q(".markdown-source-view"), getMode: () => "source" };
 const editor = {
-  getSelection: () => "selected text",
+  lines: ["selected text"],
+  from: { line: 0, ch: 0 },
+  to: { line: 0, ch: 13 },
+  getSelection: () => editor.getRange(editor.from, editor.to),
+  getLine: (line) => editor.lines[line],
+  getRange(from, to) {
+    return editor.lines.slice(from.line, to.line + 1).map((line, i) =>
+      line.slice(i === 0 ? from.ch : 0, i === to.line - from.line ? to.ch : undefined)
+    ).join("\n");
+  },
+  replaceRange(text, from, to) { editor.lastReplacement = text; editor.lastRange = { from, to }; },
   replaceSelection: (text) => { editor.lastReplacement = text; },
   exec() {},
   hasFocus: () => true,
-  somethingSelected: () => true,
-  getCursor: () => ({ ch: 2, line: 0 }),
+  somethingSelected: () => editor.getSelection().length > 0,
+  getCursor: (kind) => kind === "from" ? editor.from : kind === "to" ? editor.to : { ch: 2, line: 0 },
   posToOffset: () => 2,
   cm: { coordsAtPos: () => ({ left: 350, top: 400 }) },
   containerEl: view.contentEl,
@@ -54,11 +66,16 @@ const app = {
   },
   commands: {
     findCommand: () => undefined,
-    executeCommandById: (id) => calls.push(id),
+    executeCommandById: (id) => {
+      calls.push(id);
+      if (id === FORMAT_BRUSH_COMMAND_ID) plugin.registeredCommands.get("toggle-format-brush").callback();
+      return true;
+    },
   },
 };
 const plugin = new Plugin(app);
 plugin.init_evt(document);
+plugin.generateCommands();
 
 function render(settings = {}) {
   resetToolbar();
@@ -183,6 +200,132 @@ try {
   toolbar = render({ autohide: true });
   click(list());
   check(visible(listPanel()) && list().getAttribute("aria-expanded") === "true", "Auto-hide popup can be opened");
+
+  // The standalone brush is part of a fresh toolbar and added once to older layouts.
+  const legacy = DEFAULT_SETTINGS.menuCommands.filter(item => item.id !== FORMAT_BRUSH_COMMAND_ID);
+  const migrated = buildSettings({ menuCommands: legacy });
+  check(migrated.menuCommands[2].id === FORMAT_BRUSH_COMMAND_ID && migrated.formatBrushAdded, "Old toolbar gets brush before eraser");
+  check(buildSettings({ ...migrated, menuCommands: legacy }).menuCommands.every(item => item.id !== FORMAT_BRUSH_COMMAND_ID), "Deliberate deletion stays deleted");
+  check(buildSettings({ menuCommands: [] }).menuCommands.length === 0, "Empty custom toolbar preserved");
+  const nested = { id: "SubmenuCommands-brush", name: "brush", icon: "paintbrush", SubmenuCommands: [DEFAULT_SETTINGS.menuCommands[2]] };
+  check(buildSettings({ menuCommands: [nested] }).menuCommands.length === 1, "Nested existing brush not duplicated");
+
+  function select(lines, fromCh = 0, toCh, toLine = 0) {
+    editor.lines = typeof lines === "string" ? lines.split("\n") : lines;
+    editor.from = { line: 0, ch: fromCh };
+    editor.to = { line: toLine, ch: toCh ?? editor.lines[toLine].length };
+    editor.lastReplacement = undefined;
+  }
+  const mouseup = (button = 0, target = view.contentEl) => target.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button }));
+  const escape = () => view.contentEl.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
+  toolbar = render();
+  const brush = q(".cMenuToolbar-format-brush", toolbar);
+  check(visible(brush) && brush.getAttribute("aria-pressed") === "false", "Standalone brush visible and inactive");
+  check(primaryButtons()[2] === brush, "Brush before eraser");
+  select("**source text**", 2, 13);
+  click(brush);
+  check(plugin.formatBrush?.kind === "bold" && brush.getAttribute("aria-pressed") === "true", "Capture bold from rendered selection");
+  check(document.body.classList.contains("cMenuToolbar-format-brush-active"), "Active brush cursor class");
+  check(JSON.stringify(plugin.formatBrush) === '{"kind":"bold"}', "Store descriptor, not selected source");
+  select("first target");
+  calls.length = 0;
+  mouseup();
+  check(editor.lastReplacement === "**first target**", "Applies copied formatting only");
+  check(calls.length === 0, "Brush applies no Obsidian commands");
+  select("second target");
+  mouseup();
+  check(editor.lastReplacement === "**second target**", "Repeated application");
+  select("**already bold**", 2, 14);
+  mouseup();
+  check(editor.lastReplacement === undefined, "Do not toggle off existing formatting");
+  escape();
+  check(!plugin.formatBrush && brush.getAttribute("aria-pressed") === "false", "Escape cancels brush");
+  check(!document.body.classList.contains("cMenuToolbar-format-brush-active"), "Cursor restored");
+  select("no change");
+  mouseup();
+  check(editor.lastReplacement === undefined, "No application after cancellation");
+
+  select('prefix <font color="#aabbcc">source</font> suffix', 31, 31);
+  click(brush);
+  check(plugin.formatBrush?.kind === "font-color" && plugin.formatBrush.color === "#aabbcc", "Cursor inside font colour captures colour");
+  select("target");
+  mouseup();
+  check(editor.lastReplacement === '<font color="#aabbcc">target</font>', "Preserve source colour");
+  select('<font color="#123456">other</font>');
+  mouseup();
+  check(editor.lastReplacement === '<font color="#aabbcc">other</font>', "Replace different whole-target colour");
+  mouseup(2);
+  check(!plugin.formatBrush, "Right mouse cancels");
+
+  select("plain");
+  click(q('button[aria-label="Toggle bold"]', toolbar));
+  plugin.rememberBrushFormat("editor:paste");
+  plugin.rememberBrushFormat("third-party:dangerous-action");
+  select("plain", 1, 1);
+  click(brush);
+  check(plugin.formatBrush?.kind === "bold", "Fallback to last supported toolbar formatting command");
+  click(brush);
+  check(!plugin.formatBrush, "Second click toggles off");
+  click(brush);
+  mouseup(1);
+  check(!plugin.formatBrush, "Middle mouse cancels");
+  click(brush);
+  select("outside");
+  mouseup(0, document.body);
+  check(!plugin.formatBrush && editor.lastReplacement === undefined, "No application outside current editor");
+
+  select("plain", 1, 1);
+  click(brush);
+  click(font());
+  click(q('button[aria-label="Format Brush"]', fontPanel()));
+  check(!plugin.formatBrush && plugin.EN_FontColor_Format_Brush, "Colour brush replaces general brush");
+  escape();
+  check(!plugin.EN_FontColor_Format_Brush, "Escape cancels colour brush too");
+
+  // Formatting coverage and safe parsing.
+  for (const [source, format, target] of [
+    ["*source*", "italic", "*target*"],
+    ["***source***", "bold-italic", "***target***"],
+    ["~~source~~", "strikethrough", "~~target~~"],
+    ["==source==", "highlight", "==target=="],
+    ["<u>source</u>", "underline", "<u>target</u>"],
+    ["<sup>source</sup>", "superscript", "<sup>target</sup>"],
+    ["<sub>source</sub>", "subscript", "<sub>target</sub>"],
+    ["`source`", "code", "`target`"],
+    ["``a`b``", "code", "`target`"],
+    ['<span style="background:#123abc">source</span>', "background-color", '<span style="background:#123abc">target</span>'],
+  ]) {
+    select(source);
+    const descriptor = detectBrushFormat(editor);
+    check(descriptor?.kind === format, "Detect " + format);
+    select("target");
+    check(applyBrushFormat(editor, descriptor) && editor.lastReplacement === target, "Apply " + format);
+  }
+  select("`**source**`", 1, 11);
+  check(detectBrushFormat(editor)?.kind === "code", "Literal Markdown inside code is not bold");
+  select('<font color="url(https://example.invalid)">source</font>');
+  check(!detectBrushFormat(editor), "Unsafe CSS not captured");
+  select('<font color="#123456" onclick="alert(1)">source</font>');
+  check(!detectBrushFormat(editor), "Arbitrary HTML attributes not captured");
+  select("text");
+  check(!applyBrushFormat(editor, { kind: "font-color", color: "url(https://example.invalid)" }), "Reject unsafe colour at application");
+  check(!brushFormatForCommand("third-party:toggle-bold", "#123abc", "#123abc"), "Ignore unrelated commands");
+
+  select("### heading", 4, 11);
+  const heading = detectBrushFormat(editor);
+  check(heading?.kind === "heading" && heading.level === 3, "Capture heading level from selection");
+  select("## target");
+  check(applyBrushFormat(editor, heading) && editor.lastReplacement === "### target", "Replace heading level");
+  select("one\ntwo", 0, 3, 1);
+  check(applyBrushFormat(editor, { kind: "numbered-list" }) && editor.lastReplacement === "1. one\n2. two", "Apply numbered list to selected lines");
+  select("- [x] checked");
+  check(!applyBrushFormat(editor, { kind: "checklist" }), "Already-checked task preserved");
+  select("9. item");
+  check(!applyBrushFormat(editor, { kind: "numbered-list" }), "Existing numbering preserved");
+  select("> [!note] heading");
+  check(applyBrushFormat(editor, { kind: "callout", callout: "1type" }) && editor.lastReplacement === "> [!1type] heading", "Replace safe callout type");
+  select("  one\ntwo  ", 0, 5, 1);
+  check(applyBrushFormat(editor, { kind: "bold" }) && editor.lastReplacement === "  **one**\n**two**  ", "Multi-line formatting preserves spaces");
 
   document.body.dataset.result = "pass";
   q("#result").textContent = `PASS: ${passed} checks`;

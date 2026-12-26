@@ -1,13 +1,14 @@
 {
   "name": "obsidian-simple-editing-toolbar",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "A simple, offline editing toolbar for Obsidian.",
   "type": "module",
   "license": "MPL-2.0",
   "scripts": {
+    "dev": "rollup --config rollup.config.mjs --watch",
     "typecheck": "tsc --noEmit",
-    "build": "node -e \"require('fs').rmSync('.build',{recursive:true,force:true})\" && tsc && rollup --config rollup.config.mjs",
+    "build": "rollup --config rollup.config.mjs",
     "test:toolbar": "npm run build && node tests/run-toolbar-test.mjs"
   },
   "devDependencies": {
