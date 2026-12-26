@@ -99,27 +99,24 @@ npm run build
 
 ### Development mode
 
-Run the watcher after installing the pinned build dependencies:
+For live development, clone the repository directly into your test vault's
+`.obsidian/plugins/simple-editing-toolbar/` directory, just like other Obsidian plugins.
+Install the pinned dependencies and run:
 
 ```sh
+npm ci --ignore-scripts
 npm run dev
 ```
 
-It builds immediately, then rebuilds on changes to the TypeScript sources, stylesheet, manifest, or build configuration.
-If this repository is cloned directly into `<your vault>/.obsidian/plugins/simple-editing-toolbar/`, the generated
-`main.js` is already in the correct place. Otherwise, supply the destination plugin directory explicitly:
-
-```sh
-npm run dev -- "/path/to/your vault/.obsidian/plugins/simple-editing-toolbar"
-```
-
-Only the three installation files (`main.js`, `manifest.json`, `styles.css`) are copied after successful builds.
-Existing settings (`data.json`) are untouched. The watcher uses Node's built-in APIs and does not add a dependency.
-It keeps running after compilation errors and rebuilds when you fix them. Stop it with Ctrl+C.
+Rollup's native watch mode builds `main.js` immediately and rebuilds it when the TypeScript
+sources, TypeScript configuration, stylesheet or manifest change. No separate watcher or copying
+script is needed. Compilation errors leave the previous bundle intact; fix the error to continue.
+Stop watching with Ctrl+C.
 
 Enable the plugin in Obsidian. If you already use a development hot-reload mechanism, it can pick up the generated
 files; otherwise reload the plugin (disable and re-enable it) or reload Obsidian after a successful build.
-The watcher itself does not install or require a hot-reload plugin.
+The watcher itself does not install or require a hot-reload plugin. If you develop outside the vault,
+copy the installation files manually after building.
 
 ### Why Rollup?
 
