@@ -23,25 +23,39 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
-      - name: Check that the tag matches manifest.json and versions.json
+      - name: Check release version consistency
         env:
           TAG: ${{ github.ref_name }}
         run: |
-          version="$(node -p "require('./manifest.json').version")"
-          if [ "$version" != "$TAG" ]; then
-            echo "Tag $TAG does not match manifest version $version" >&2
-            exit 1
-          fi
-          if [ "$(node -p "process.env.TAG in require('./versions.json')")" != "true" ]; then
-            echo "versions.json has no entry for $TAG" >&2
-            exit 1
-          fi
+          node --input-type=commonjs <<'NODE'
+          const assert = require('node:assert/strict');
+          const manifest = require('./manifest.json');
+          const pkg = require('./package.json');
+          const lock = require('./package-lock.json');
+          const versions = require('./versions.json');
+          const tag = process.env.TAG;
+
+          assert.match(tag, /^\d+\.\d+\.\d+$/, 'Use a numeric version tag, e.g. 1.0.3');
+          assert.equal(manifest.version, tag, 'manifest.json version must match the tag');
+          assert.equal(pkg.version, tag, 'package.json version must match the tag');
+          assert.equal(lock.version, tag, 'package-lock.json version must match the tag');
+          assert.equal(lock.packages[''].version, tag, 'Root package-lock entry must match the tag');
+          assert.equal(versions[tag], manifest.minAppVersion, 'versions.json must map the tag to the minimum Obsidian version');
+          NODE
       - name: Build
         run: |
           npm ci --ignore-scripts
           npm run build
+      - name: Verify release assets
+        run: |
+          for file in main.js manifest.json styles.css; do
+            if [ ! -s "$file" ]; then
+              echo "Missing or empty release asset: $file"
+              exit 1
+            fi
+          done
       - name: Create release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --generate-notes --draft
+        run: gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --generate-notes --draft --verify-tag

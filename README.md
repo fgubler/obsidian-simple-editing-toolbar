@@ -125,6 +125,32 @@ It is a build-time tool only, leaving the Obsidian-provided API as the sole runt
 retain the modular TypeScript sources, the three-file installation and a readable, unminified build.
 
 
+### Creating a release
+
+The [release workflow](.github/workflows/release.yml) uses the same tag-based approach as
+Cursor Position History. To release a new version:
+
+1. Update the version in `manifest.json`, `package.json` and `package-lock.json`, and add
+   its minimum supported Obsidian version to `versions.json`. Commit and merge these changes
+   into `master`.
+2. After merging, check out the updated `master` and push a version tag matching
+   `manifest.json` exactly (no leading `v`). For example, for version 1.0.3:
+
+   ```sh
+   git checkout master
+   git pull --ff-only
+   git tag 1.0.3
+   git push origin 1.0.3
+   ```
+
+3. GitHub Actions installs the locked dependencies with lifecycle scripts disabled, runs
+   `npm run build`, validates the files and attaches `main.js`, `manifest.json` and
+   `styles.css` to a draft GitHub release.
+4. Review the draft under **Releases**, then publish it when ready.
+
+No generated files need to be committed, and no personal access token or additional
+repository secret is needed by the workflow. The GitHub-provided token creates the draft.
+
 ### Toolbar regression test
 
 With Chromium installed locally, run:
