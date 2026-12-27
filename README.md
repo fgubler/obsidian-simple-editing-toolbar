@@ -125,6 +125,32 @@ It is a build-time tool only, leaving the Obsidian-provided API as the sole runt
 retain the modular TypeScript sources, the three-file installation and a readable, unminified build.
 
 
+### Creating a release
+
+The [release workflow](.github/workflows/release.yml) automatically creates a version tag and a
+draft release whenever a push to `master` contains a manifest version that has not yet been tagged.
+
+1. For a new version, update `manifest.json`, `package.json` and `package-lock.json`, and
+   add its minimum supported Obsidian version to `versions.json`.
+2. Commit and merge the changes into `master`. GitHub Actions checks the versions, installs the
+   locked dependencies with lifecycle scripts disabled, runs `npm run build` and verifies all
+   three installation files.
+3. Only after a successful build, the workflow creates the matching version tag (e.g. `1.0.3`)
+   on GitHub and attaches `main.js`, `manifest.json` and `styles.css` to a draft release.
+4. Review the draft under **Releases**, then publish it when ready.
+
+Subsequent pushes with an already tagged version do not create another release or move the tag.
+The traditional method of manually pushing a version tag (with no leading `v`) also works.
+If release creation failed after the tag was created, rerun the workflow for the tagged
+commit. If only some files were uploaded, the workflow reports an incomplete draft instead
+of treating it as a successful release. Review the incomplete draft and, if appropriate,
+delete only that draft (keep the tag). Then rerun the failed workflow or use GitHub CLI
+(for example, `gh workflow run release.yml --ref 1.0.3`).
+
+No generated files need to be committed, and no personal access token or additional
+repository secret is needed by the workflow. The GitHub-provided token creates the tag
+and draft release in the same run.
+
 ### Toolbar regression test
 
 With Chromium installed locally, run:

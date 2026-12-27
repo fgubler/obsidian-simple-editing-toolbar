@@ -1,47 +1,182 @@
 name: Release Obsidian plugin
 
-# Builds the plugin and attaches main.js, manifest.json and styles.css to a GitHub release.
-# Triggered by pushing a version tag that equals the version in manifest.json (e.g. 1.0.0).
-# The release is created as a draft: review the attached files, then publish it by hand.
+# A push to master releases an untagged manifest version; manually pushed
+# version tags also work. Always create a draft for review, never publish.
 on:
   push:
+    branches:
+      - master
     tags:
       - "[0-9]+.[0-9]+.[0-9]+"
+  workflow_dispatch:
 
 permissions:
   contents: write
 
+# Avoid competing branch/tag runs creating the same tag or draft release.
+concurrency:
+  group: plugin-release
+  cancel-in-progress: false
+  queue: max
+
 jobs:
   release:
+    if: github.event.deleted != true && (github.ref == 'refs/heads/master' || github.ref_type == 'tag')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       # Actions are pinned to commit SHAs; only first-party GitHub actions are used.
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
-      - name: Check that the tag matches manifest.json and versions.json
+      - name: Select release version
+        id: plan
         env:
-          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          version="$(node -p "require('./manifest.json').version")"
-          if [ "$version" != "$TAG" ]; then
-            echo "Tag $TAG does not match manifest version $version" >&2
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag="$(node -p "require('./manifest.json').version")"
+          fi
+          if [[ ! "$tag" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Invalid version tag: $tag"
             exit 1
           fi
-          if [ "$(node -p "process.env.TAG in require('./versions.json')")" != "true" ]; then
-            echo "versions.json has no entry for $TAG" >&2
+          commit="$(git rev-parse HEAD)"
+          if [[ "$commit" != "$(git rev-parse "$GITHUB_SHA^{commit}")" ]]; then
+            echo "Checkout does not match the triggering commit"
             exit 1
           fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+          # A version that was tagged at a previous commit is immutable.
+          # Allow retries at the tagged commit if release creation previously failed.
+          if git show-ref --verify --quiet "refs/tags/$tag"; then
+            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$commit" ]]; then
+              if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+                echo "Tag $tag does not point to the checked-out commit"
+                exit 1
+              fi
+              echo "Version $tag is already tagged; skipping release"
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            create_tag=false
+          elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            echo "Expected an existing tag: $tag"
+            exit 1
+          else
+            create_tag=true
+          fi
+
+          echo "create_tag=$create_tag" >> "$GITHUB_OUTPUT"
+
+          # A draft can survive a failed asset upload. Do not silently skip an
+          # incomplete release or overwrite its assets; require manual review.
+          status="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "
+            .[] | select(.tag_name == \"$tag\") |
+            if ([.assets[] | select(.state == \"uploaded\" and .size > 0 and
+              (.name == \"main.js\" or .name == \"manifest.json\" or .name == \"styles.css\")) |
+              .name] | unique | length) == 3 then \"complete\"
+            elif .draft then \"incomplete-draft\" else \"incomplete-release\" end")"
+          case "$status" in
+            "")
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              ;;
+            complete)
+              if [[ "$create_tag" == true ]]; then
+                echo "Release $tag exists without its tag; review it manually"
+                exit 1
+              fi
+              echo "Release $tag already has all required assets; skipping"
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              ;;
+            incomplete-draft)
+              echo "Draft $tag is missing required assets. Review it and discard only the incomplete draft (keep the tag), then rerun for the tagged commit."
+              exit 1
+              ;;
+            incomplete-release)
+              echo "Published release $tag is missing required assets; review it manually."
+              exit 1
+              ;;
+            *)
+              echo "Multiple or unexpected release records for $tag; review them manually."
+              exit 1
+              ;;
+          esac
+      - name: Check release version consistency
+        if: steps.plan.outputs.build == 'true'
+        env:
+          TAG: ${{ steps.plan.outputs.tag }}
+        run: |
+          node --input-type=commonjs <<'NODE'
+          const assert = require('node:assert/strict');
+          const manifest = require('./manifest.json');
+          const pkg = require('./package.json');
+          const lock = require('./package-lock.json');
+          const versions = require('./versions.json');
+          const tag = process.env.TAG;
+
+          const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+          assert.match(tag, semver, 'Use a numeric version tag, e.g. 1.0.3');
+          assert.match(manifest.minAppVersion, semver, 'minAppVersion must be a valid version string');
+          assert.equal(manifest.version, tag, 'manifest.json version must match the tag');
+          assert.equal(pkg.version, tag, 'package.json version must match the tag');
+          assert.equal(lock.version, tag, 'package-lock.json version must match the tag');
+          assert.equal(lock.packages[''].version, tag, 'Root package-lock entry must match the tag');
+          assert.equal(versions[tag], manifest.minAppVersion, 'versions.json must map the tag to the minimum Obsidian version');
+          NODE
       - name: Build
+        if: steps.plan.outputs.build == 'true'
         run: |
           npm ci --ignore-scripts
           npm run build
-      - name: Create release
+      - name: Verify release assets
+        if: steps.plan.outputs.build == 'true'
+        env:
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          if [[ "$(git rev-parse HEAD)" != "$COMMIT" ]]; then
+            echo "Build changed the checked-out commit"
+            exit 1
+          fi
+          git diff --exit-code "$COMMIT" -- .
+          for file in main.js manifest.json styles.css; do
+            if [ ! -s "$file" ]; then
+              echo "Missing or empty release asset: $file"
+              exit 1
+            fi
+          done
+      - name: Create remote version tag
+        if: steps.plan.outputs.build == 'true' && steps.plan.outputs.create_tag == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --generate-notes --draft
+          TAG: ${{ steps.plan.outputs.tag }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          # This is intentionally after the successful build. The API creates
+          # the tag directly on GitHub and refuses to overwrite existing refs.
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
+            -f "ref=refs/tags/$TAG" -f "sha=$COMMIT" --jq '.ref'
+      - name: Create release
+        if: steps.plan.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          # --verify-tag only checks existence. Resolve the remote tag to a
+          # commit (also works for annotated tags) before creating the release.
+          remote_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq '.sha')"
+          if [[ "$remote_commit" != "$COMMIT" ]]; then
+            echo "Remote tag $TAG no longer points to the built commit"
+            exit 1
+          fi
+          # GITHUB_TOKEN tag creation does not trigger a second workflow.
+          gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --generate-notes --draft --verify-tag
