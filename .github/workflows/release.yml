@@ -17,10 +17,11 @@ permissions:
 concurrency:
   group: plugin-release
   cancel-in-progress: false
+  queue: max
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/master' || github.ref_type == 'tag'
+    if: github.event.deleted != true && (github.ref == 'refs/heads/master' || github.ref_type == 'tag')
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -42,16 +43,22 @@ jobs:
           else
             tag="$(node -p "require('./manifest.json').version")"
           fi
-          if [[ ! "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          if [[ ! "$tag" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
             echo "Invalid version tag: $tag"
             exit 1
           fi
+          commit="$(git rev-parse HEAD)"
+          if [[ "$commit" != "$(git rev-parse "$GITHUB_SHA^{commit}")" ]]; then
+            echo "Checkout does not match the triggering commit"
+            exit 1
+          fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
 
           # A version that was tagged at a previous commit is immutable.
           # Allow retries at the tagged commit if release creation previously failed.
           if git show-ref --verify --quiet "refs/tags/$tag"; then
-            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$(git rev-parse HEAD)" ]]; then
+            if [[ "$(git rev-parse "refs/tags/$tag^{commit}")" != "$commit" ]]; then
               if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
                 echo "Tag $tag does not point to the checked-out commit"
                 exit 1
@@ -60,22 +67,49 @@ jobs:
               echo "build=false" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            echo "create_tag=false" >> "$GITHUB_OUTPUT"
+            create_tag=false
           elif [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
             echo "Expected an existing tag: $tag"
             exit 1
           else
-            echo "create_tag=true" >> "$GITHUB_OUTPUT"
+            create_tag=true
           fi
 
-          # Check draft as well as published releases, and fail on API errors.
-          releases="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
-          if grep -Fxq -- "$tag" <<< "$releases"; then
-            echo "Release $tag already exists; skipping"
-            echo "build=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "build=true" >> "$GITHUB_OUTPUT"
-          fi
+          echo "create_tag=$create_tag" >> "$GITHUB_OUTPUT"
+
+          # A draft can survive a failed asset upload. Do not silently skip an
+          # incomplete release or overwrite its assets; require manual review.
+          status="$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq "
+            .[] | select(.tag_name == \"$tag\") |
+            if ([.assets[] | select(.state == \"uploaded\" and .size > 0 and
+              (.name == \"main.js\" or .name == \"manifest.json\" or .name == \"styles.css\")) |
+              .name] | unique | length) == 3 then \"complete\"
+            elif .draft then \"incomplete-draft\" else \"incomplete-release\" end")"
+          case "$status" in
+            "")
+              echo "build=true" >> "$GITHUB_OUTPUT"
+              ;;
+            complete)
+              if [[ "$create_tag" == true ]]; then
+                echo "Release $tag exists without its tag; review it manually"
+                exit 1
+              fi
+              echo "Release $tag already has all required assets; skipping"
+              echo "build=false" >> "$GITHUB_OUTPUT"
+              ;;
+            incomplete-draft)
+              echo "Draft $tag is missing required assets. Review it and discard only the incomplete draft (keep the tag), then rerun for the tagged commit."
+              exit 1
+              ;;
+            incomplete-release)
+              echo "Published release $tag is missing required assets; review it manually."
+              exit 1
+              ;;
+            *)
+              echo "Multiple or unexpected release records for $tag; review them manually."
+              exit 1
+              ;;
+          esac
       - name: Check release version consistency
         if: steps.plan.outputs.build == 'true'
         env:
@@ -89,7 +123,9 @@ jobs:
           const versions = require('./versions.json');
           const tag = process.env.TAG;
 
-          assert.match(tag, /^\d+\.\d+\.\d+$/, 'Use a numeric version tag, e.g. 1.0.3');
+          const semver = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+          assert.match(tag, semver, 'Use a numeric version tag, e.g. 1.0.3');
+          assert.match(manifest.minAppVersion, semver, 'minAppVersion must be a valid version string');
           assert.equal(manifest.version, tag, 'manifest.json version must match the tag');
           assert.equal(pkg.version, tag, 'package.json version must match the tag');
           assert.equal(lock.version, tag, 'package-lock.json version must match the tag');
@@ -103,7 +139,14 @@ jobs:
           npm run build
       - name: Verify release assets
         if: steps.plan.outputs.build == 'true'
+        env:
+          COMMIT: ${{ steps.plan.outputs.commit }}
         run: |
+          if [[ "$(git rev-parse HEAD)" != "$COMMIT" ]]; then
+            echo "Build changed the checked-out commit"
+            exit 1
+          fi
+          git diff --exit-code "$COMMIT" -- .
           for file in main.js manifest.json styles.css; do
             if [ ! -s "$file" ]; then
               echo "Missing or empty release asset: $file"
@@ -115,16 +158,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.plan.outputs.tag }}
+          COMMIT: ${{ steps.plan.outputs.commit }}
         run: |
           # This is intentionally after the successful build. The API creates
           # the tag directly on GitHub and refuses to overwrite existing refs.
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
-            -f "ref=refs/tags/$TAG" -f "sha=$(git rev-parse HEAD)" --jq '.ref'
+            -f "ref=refs/tags/$TAG" -f "sha=$COMMIT" --jq '.ref'
       - name: Create release
         if: steps.plan.outputs.build == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.plan.outputs.tag }}
-        # A tag created with GITHUB_TOKEN will not trigger another workflow,
-        # so upload the assets here in the same run.
-        run: gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --generate-notes --draft --verify-tag
+          COMMIT: ${{ steps.plan.outputs.commit }}
+        run: |
+          # --verify-tag only checks existence. Resolve the remote tag to a
+          # commit (also works for annotated tags) before creating the release.
+          remote_commit="$(gh api "repos/$GITHUB_REPOSITORY/commits/tags/$TAG" --jq '.sha')"
+          if [[ "$remote_commit" != "$COMMIT" ]]; then
+            echo "Remote tag $TAG no longer points to the built commit"
+            exit 1
+          fi
+          # GITHUB_TOKEN tag creation does not trigger a second workflow.
+          gh release create "$TAG" main.js manifest.json styles.css --title "$TAG" --generate-notes --draft --verify-tag

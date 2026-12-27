@@ -141,8 +141,11 @@ draft release whenever a push to `master` contains a manifest version that has n
 
 Subsequent pushes with an already tagged version do not create another release or move the tag.
 The traditional method of manually pushing a version tag (with no leading `v`) also works.
-If a release failed after the tag was created, rerun the workflow for the tagged commit
-(or use **Run workflow** and select that tag).
+If release creation failed after the tag was created, rerun the workflow for the tagged
+commit. If only some files were uploaded, the workflow reports an incomplete draft instead
+of treating it as a successful release. Review the incomplete draft and, if appropriate,
+delete only that draft (keep the tag). Then rerun the failed workflow or use GitHub CLI
+(for example, `gh workflow run release.yml --ref 1.0.3`).
 
 No generated files need to be committed, and no personal access token or additional
 repository secret is needed by the workflow. The GitHub-provided token creates the tag
